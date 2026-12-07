@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Disks {
@@ -189,15 +189,15 @@ namespace Singularity.Apps.Disks {
         public async void restore_model (Variant model) throws Error {
         }
 
-        public string window_kind (Gtk.Window w) {
+        public string window_kind (Sit.Window w) {
             return (w is DisksWindow) ? "disks" : "";
         }
 
-        public Variant save_window (Gtk.Window w) {
+        public Variant save_window (Sit.Window w) {
             return ((DisksWindow) w).save_migration ();
         }
 
-        public async Gtk.Window? rebuild_window (string kind, Variant data) throws Error {
+        public async Sit.Window? rebuild_window (string kind, Variant data) throws Error {
             if (kind != "disks") return null;
             foreach (var old in get_windows ().copy ()) {
                 if (old is DisksWindow) old.destroy ();

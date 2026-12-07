@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity;
 using Singularity.Widgets;
 using Singularity.Apps.Disks;
@@ -53,7 +53,7 @@ namespace SingularityDisksPlugin {
             }
         }
 
-        public Gtk.Widget? get_settings_widget () {
+        public Sit.Widget? get_settings_widget () {
             return null;
         }
     }

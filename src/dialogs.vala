@@ -1,9 +1,9 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Disks {
 
-    public static Gtk.Window? dialog_parent (Gtk.Application app, Gtk.Window dialog) {
+    public static Sit.Window? dialog_parent (Sit.Application app, Sit.Window dialog) {
         foreach (var w in app.get_windows ()) {
             if (w != dialog && w.visible) return w;
         }
@@ -19,7 +19,7 @@ namespace Singularity.Apps.Disks {
         private ScrolledWindow scroll;
 
 
-        public FormDialog (Gtk.Application app, string title, string action, bool destructive = false) {
+        public FormDialog (Sit.Application app, string title, string action, bool destructive = false) {
             base (app, true);
             set_title (title);
             set_default_size (520, -1);
@@ -784,7 +784,7 @@ namespace Singularity.Apps.Disks {
     }
 
     public class NoticeDialog : AppDialog {
-        public NoticeDialog (Gtk.Application app, string title, string message) {
+        public NoticeDialog (Sit.Application app, string title, string message) {
             base (app, true);
             transient_for = dialog_parent (app, this);
             set_title (title);

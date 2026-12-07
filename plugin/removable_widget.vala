@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity;
 using Singularity.Widgets;
 using Singularity.Apps.Disks;
@@ -14,7 +14,7 @@ namespace SingularityDisksPlugin {
         public string icon_name { get { return "drive-removable-media-symbolic"; } }
         public WidgetSize[] supported_sizes { get { return sizes; } }
 
-        public Gtk.Widget create_instance (string instance_id, WidgetSize size, Variant? config) {
+        public Sit.Widget create_instance (string instance_id, WidgetSize size, Variant? config) {
             return new RemovableInstance (size);
         }
     }
