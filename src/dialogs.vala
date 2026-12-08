@@ -260,7 +260,7 @@ namespace Singularity.Apps.Disks {
             body.append (chooser);
             erase = new Switch ();
             row (_("Erase Everything (Slow)"), erase);
-            var hint = new Label (_("All data on %s (%s) will be lost.").printf (current != "" ? current : target.device (), Format.size (target.u64 (IFACE_BLOCK, "Size"))));
+            var hint = new Label (_("Erases %s (%s).").printf (current != "" ? current : target.device (), Format.size (target.u64 (IFACE_BLOCK, "Size"))));
             hint.wrap = true;
             hint.xalign = 0;
             hint.add_css_class ("dim-label");
@@ -296,7 +296,7 @@ namespace Singularity.Apps.Disks {
             row (_("Partitioning"), scheme);
             erase = new Switch ();
             row (_("Erase Everything (Slow)"), erase);
-            var hint = new Label (_("All data on %s (%s) will be lost, including every partition.").printf (disk.device (), Format.size (disk.u64 (IFACE_BLOCK, "Size"))));
+            var hint = new Label (_("Erases %s (%s) and every partition.").printf (disk.device (), Format.size (disk.u64 (IFACE_BLOCK, "Size"))));
             hint.wrap = true;
             hint.xalign = 0;
             hint.add_css_class ("dim-label");
@@ -587,7 +587,7 @@ namespace Singularity.Apps.Disks {
         }
 
         private async void check_modes (UDisksClient client, string fs_type, Label info) {
-            info.label = _("Shrinking needs free space inside the filesystem. Make a backup first.");
+            info.label = _("Shrinking requires free space inside the filesystem. Back up first.");
             if (fs_type == "crypto_LUKS") {
                 can_shrink = false;
                 info.label = _("Encrypted partitions can only grow. Unlock the volume afterwards to use the new space.");
@@ -620,7 +620,7 @@ namespace Singularity.Apps.Disks {
                     info.label = _("Unmount %s to resize it.").printf (Format.filesystem_name (fs_type));
                 } else if (!can_shrink) {
                     info.label = mounted && (mode & 2) != 0
-                        ? _("Unmount the volume to make it smaller. While mounted it can only grow.")
+                        ? _("Unmount to shrink. Mounted volumes can only grow.")
                         : _("%s can only grow.").printf (Format.filesystem_name (fs_type));
                 }
             } catch (Error e) {

@@ -117,7 +117,7 @@ namespace Singularity.Apps.Disks {
             string name = block.str (IFACE_BLOCK, "IdLabel");
             if (name == "") name = block.device ();
             var intro = new Label (restore
-                ? _("Write an image file onto %s (%s). Everything on it will be replaced.").printf (name, Format.size (block.u64 (IFACE_BLOCK, "Size")))
+                ? _("Writes an image file to %s (%s), replacing its contents.").printf (name, Format.size (block.u64 (IFACE_BLOCK, "Size")))
                 : _("Save an exact copy of %s (%s) to a file.").printf (name, Format.size (block.u64 (IFACE_BLOCK, "Size"))));
             intro.wrap = true;
             intro.xalign = 0;
@@ -233,7 +233,7 @@ namespace Singularity.Apps.Disks {
                         status.add_css_class ("error");
                         primary.sensitive = false;
                     } else if (size < capacity) {
-                        detail.label += ", " + _("%s at the end will be left unchanged").printf (Format.size (capacity - size));
+                        detail.label += ", " + _("%s at the end stays unchanged").printf (Format.size (capacity - size));
                     }
                 } catch (Error e) {
                     status.label = e.message;
@@ -277,7 +277,7 @@ namespace Singularity.Apps.Disks {
                 if (error != null || was_cancelled) {
                     if (!restore) FileUtils.remove (path);
                     if (was_cancelled) {
-                        status.label = restore ? _("Stopped. The destination is now only partly written and may not work.") : _("Stopped. The partial image was removed.");
+                        status.label = restore ? _("Stopped. The destination is partly written and may not work.") : _("Stopped. The partial image was removed.");
                     } else {
                         status.label = error;
                         status.add_css_class ("error");
@@ -329,7 +329,7 @@ namespace Singularity.Apps.Disks {
             read_only = new Switch ();
             read_only.active = true;
             row (_("Read-Only"), read_only);
-            var hint = new Label (_("The image appears as a disk until it is detached or the computer restarts."));
+            var hint = new Label (_("Stays attached until detached or restart."));
             hint.wrap = true;
             hint.xalign = 0;
             hint.add_css_class ("dim-label");

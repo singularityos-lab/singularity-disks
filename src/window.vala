@@ -50,7 +50,7 @@ namespace Singularity.Apps.Disks {
             welcome_page = new WelcomePage ();
             welcome_page.app_icon_name = "dev.sinty.disks";
             welcome_page.title = _("Disks");
-            welcome_page.subtitle = _("Connect a drive to see it here, or work with a disk image.");
+            welcome_page.subtitle = _("No drives.");
             welcome_page.add_action ("media-optical", _("Attach Disk Image"), _("Open an ISO or IMG file as a drive"), () => app.activate_action ("attach-image", null));
             stack.add_named (welcome_page, "welcome");
             stack.add_named (build_page (), "page");
@@ -289,10 +289,10 @@ namespace Singularity.Apps.Disks {
             DBusError.strip_remote_error (copy);
             string message = copy.message.strip ();
             if (remote.has_suffix ("NotAuthorized") || remote.has_suffix ("NotAuthorizedCanObtain") || remote.has_suffix ("NotAuthorizedDismissed")) {
-                return _("You are not allowed to do this, or the password was not entered.");
+                return _("Not authorized, or no password entered.");
             }
             if (remote.has_suffix ("DeviceBusy") || message.contains ("target is busy")) {
-                return _("The device is in use. Close any files or apps using it and try again.");
+                return _("Device in use. Close the files and apps using it and try again.");
             }
             if (remote.has_suffix ("Cancelled")) return _("The operation was cancelled.");
             if (message.contains ("No keyslot with given passphrase") || message.contains ("Failed to activate device: Operation not permitted")) {
@@ -1045,7 +1045,7 @@ namespace Singularity.Apps.Disks {
         private void confirm_delete (UObject part) {
             string label = part.str (IFACE_BLOCK, "IdLabel");
             var dlg = new ConfirmDialog (app, _("Delete Partition?"), "user-trash-symbolic",
-                _("All data on %s (%s) will be lost.").printf (label != "" ? label : part.device (), Format.size (part.u64 (IFACE_PARTITION, "Size"))),
+                _("Erases %s (%s).").printf (label != "" ? label : part.device (), Format.size (part.u64 (IFACE_PARTITION, "Size"))),
                 _("Delete"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
             dlg.transient_for = this;
             dlg.response.connect ((r) => {
@@ -1092,7 +1092,7 @@ namespace Singularity.Apps.Disks {
 
         private void take_ownership (UObject block) {
             var dlg = new ConfirmDialog (app, _("Take Ownership?"), "avatar-default-symbolic",
-                _("All files on this volume will belong to you."), _("Take Ownership"), ConfirmDialog.ActionStyle.SUGGESTED);
+                _("Makes you the owner of every file on this volume."), _("Take Ownership"), ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = this;
             dlg.response.connect ((r) => {
                 if (r == ConfirmDialog.Response.PRIMARY) {
@@ -1126,7 +1126,7 @@ namespace Singularity.Apps.Disks {
                 if (power_off) yield drive.call (IFACE_DRIVE, "PowerOff", new Variant ("(@a{sv})", empty_options ()));
                 else yield drive.call (IFACE_DRIVE, "Eject", new Variant ("(@a{sv})", empty_options ()));
             } catch (Error e) {
-                show_error (power_off ? _("Could Not Remove the Drive") : _("Could Not Eject"), describe_error (e));
+                show_error (power_off ? _("Can't Remove the Drive") : _("Could Not Eject"), describe_error (e));
             }
         }
 
