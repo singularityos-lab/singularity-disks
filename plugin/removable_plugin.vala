@@ -15,7 +15,7 @@ namespace SingularityDisksPlugin {
         var info = new GLib.DesktopAppInfo ("dev.sinty.disks.desktop");
         if (info == null) return;
         try {
-            info.launch (null, Gdk.Display.get_default ().get_app_launch_context ());
+            info.launch (null, Sit.Display.get_default ().get_app_launch_context ());
         } catch (Error e) {
             warning ("disks: %s", e.message);
         }
@@ -23,7 +23,7 @@ namespace SingularityDisksPlugin {
 
     public void open_folder (string path) {
         try {
-            AppInfo.launch_default_for_uri (File.new_for_path (path).get_uri (), Gdk.Display.get_default ().get_app_launch_context ());
+            AppInfo.launch_default_for_uri (File.new_for_path (path).get_uri (), Sit.Display.get_default ().get_app_launch_context ());
         } catch (Error e) {
             warning ("disks: %s", e.message);
         }

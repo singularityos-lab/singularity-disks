@@ -73,7 +73,7 @@ namespace Singularity.Apps.Disks {
                 }
             }
             if (xs.length == 0) return;
-            var accent = Gdk.RGBA ();
+            var accent = Sit.RGBA ();
             accent.parse ("#3584e4");
             cr.set_source_rgba (accent.red, accent.green, accent.blue, 1);
             if (dots) {

@@ -26,11 +26,11 @@ namespace Singularity.Apps.Disks {
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((keyval, code, state) => {
                 if (segments.size == 0) return false;
-                if (keyval == Gdk.Key.Right) {
+                if (keyval == Sit.Key.Right) {
                     select (int.min (segments.size - 1, selected + 1), false);
                     return true;
                 }
-                if (keyval == Gdk.Key.Left) {
+                if (keyval == Sit.Key.Left) {
                     select (int.max (0, selected - 1), false);
                     return true;
                 }

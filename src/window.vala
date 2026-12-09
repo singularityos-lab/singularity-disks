@@ -506,7 +506,7 @@ namespace Singularity.Apps.Disks {
             if (loops.size > 0) sidebar.box.append (new SidebarSectionLabel (_("Disk Images")));
             foreach (var l in loops) {
                 string file = loop_file (l);
-                add_row (l.path, "media-optical-symbolic", file != "" ? Path.get_basename (file) : l.device (), Format.size (l.u64 (IFACE_BLOCK, "Size")));
+                add_row (l.path, "media-optical-symbolic", file != "" ? GLib.Path.get_basename (file) : l.device (), Format.size (l.u64 (IFACE_BLOCK, "Size")));
             }
             sync_active ();
         }
@@ -634,7 +634,7 @@ namespace Singularity.Apps.Disks {
             } else {
                 drive_icon.icon_name = "media-optical";
                 string file = loop_file (target);
-                drive_title.label = file != "" ? Path.get_basename (file) : target.device ();
+                drive_title.label = file != "" ? GLib.Path.get_basename (file) : target.device ();
                 drive_subtitle.label = _("%s Disk Image, %s").printf (Format.size (target.u64 (IFACE_BLOCK, "Size")), target.device ());
                 row = info_row (drive_info, row, _("Image File"), file);
                 row = info_row (drive_info, row, _("Size"), Format.size_long (target.u64 (IFACE_BLOCK, "Size")));
@@ -883,7 +883,7 @@ namespace Singularity.Apps.Disks {
             var menu = new ContextMenu (stack);
             Graphene.Rect bounds;
             if (drive_menu_button.compute_bounds (stack, out bounds)) {
-                var rect = Gdk.Rectangle ();
+                var rect = Sit.Rectangle ();
                 rect.x = (int) bounds.origin.x;
                 rect.y = (int) bounds.origin.y;
                 rect.width = (int) bounds.size.width;

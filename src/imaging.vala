@@ -203,7 +203,7 @@ namespace Singularity.Apps.Disks {
             } else {
                 dialog.title = _("Save Disk Image");
                 string label = block.str (IFACE_BLOCK, "IdLabel");
-                string stem = label != "" ? label : Path.get_basename (block.device ());
+                string stem = label != "" ? label : GLib.Path.get_basename (block.device ());
                 dialog.initial_name = "%s %s.img".printf (stem, new DateTime.now_local ().format ("%Y-%m-%d %H%M"));
                 dialog.save.begin (this, null, (obj, res) => {
                     try {

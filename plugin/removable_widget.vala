@@ -79,7 +79,7 @@ namespace SingularityDisksPlugin {
             css_installed = true;
             var provider = new CssProvider ();
             provider.load_from_string (CSS);
-            StyleContext.add_provider_for_display (Gdk.Display.get_default (), provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
+            StyleContext.add_provider_for_display (Sit.Display.get_default (), provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
         }
 
         private const string CSS = """
@@ -161,7 +161,7 @@ namespace SingularityDisksPlugin {
                     open_folder (point);
                 });
                 row.add_controller (click);
-                row.cursor = new Gdk.Cursor.from_name ("pointer", null);
+                row.cursor = new Sit.Cursor.from_name ("pointer", null);
             }
             return row;
         }
