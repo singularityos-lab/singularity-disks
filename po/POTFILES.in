@@ -7,6 +7,3 @@ src/imaging.vala
 src/format.vala
 src/volume_bar.vala
 src/udisks.vala
-plugin/removable.vala
-plugin/removable_widget.vala
-plugin/removable_plugin.vala

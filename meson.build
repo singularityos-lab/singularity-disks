@@ -44,17 +44,6 @@ executable('singularity-disks',
   install: true
 )
 
-shared_module('disks-removable',
-  files('src/udisks.vala', 'plugin/removable.vala', 'plugin/removable_widget.vala', 'plugin/removable_plugin.vala'),
-  dependencies: [gtk_dep, gee_dep, gio_dep, gio_unix_dep, posix_dep, libsingularity_dep, dependency('libpeas-2')],
-  install: true,
-  install_dir: get_option('libdir') / 'singularity' / 'plugins' / 'disks-removable'
-)
-
-install_data('plugin/disks-removable.plugin',
-  install_dir: get_option('libdir') / 'singularity' / 'plugins' / 'disks-removable'
-)
-
 format_test = executable('format-test',
   core_sources + files('tests/format_test.vala'),
   dependencies: [gee_dep, gio_dep],
