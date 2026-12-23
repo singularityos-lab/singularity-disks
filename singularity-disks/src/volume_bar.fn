@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.drawing
 import sinty.disks
 import sinty.i18n
 import sinty.numeric
@@ -247,7 +246,8 @@ struct VolumeBar implements cells.Handle<VolumeBar> {
         var end u64 = 0
         for s in self.Segments().Items() {
             if s.Logical() continue
-            end = values.MaxU64(end, values.AddU64(s.Offset(), s.Size()))
+            const reach = values.AddU64(s.Offset(), s.Size())
+            if reach > end { end = reach }
         }
         total = values.SubU64(end, baseOffset)
         if total == 0 {
@@ -311,7 +311,7 @@ struct VolumeBar implements cells.Handle<VolumeBar> {
                 cr.FillPreserve()
                 cr.SetSourceRgba(r, g, b, 0.6)
                 cr.SetLineWidth(1.2)
-                drawing.SetDash(cr, cells.RealsOf([4.0, 3.0]), 0.0)
+                cr.SetDash([4.0, 3.0], 0.0)
                 cr.Stroke()
                 cr.SetSolid()
             } else {

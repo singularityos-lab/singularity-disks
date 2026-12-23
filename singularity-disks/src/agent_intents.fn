@@ -1,5 +1,6 @@
 package main
 
+import sinty
 import sinty.appcore
 import sinty.cells
 import sinty.disks
@@ -792,12 +793,12 @@ fn failIntent(call sinty.AgentCall, problem values.Fault) void {
 }
 
 fn faultCode(problem values.Fault) i32 {
-    if problem.Is("GLib.IOError.NOT_FOUND") { return 1 }
-    if problem.Is("GLib.IOError.EXISTS") { return 2 }
-    if problem.Is("GLib.IOError.INVALID_ARGUMENT") { return 13 }
-    if problem.Is("GLib.IOError.PERMISSION_DENIED") { return 14 }
-    if problem.Is("GLib.IOError.NOT_SUPPORTED") { return 15 }
-    if problem.Is("GLib.IOError.NOT_MOUNTED") { return 16 }
-    if problem.Is("GLib.DBusError") { return 36 }
+    if problem.Matches("GLib.IOError.NOT_FOUND") { return 1 }
+    if problem.Matches("GLib.IOError.EXISTS") { return 2 }
+    if problem.Matches("GLib.IOError.INVALID_ARGUMENT") { return 13 }
+    if problem.Matches("GLib.IOError.PERMISSION_DENIED") { return 14 }
+    if problem.Matches("GLib.IOError.NOT_SUPPORTED") { return 15 }
+    if problem.Matches("GLib.IOError.NOT_MOUNTED") { return 16 }
+    if problem.Matches("GLib.DBusError") { return 36 }
     0
 }

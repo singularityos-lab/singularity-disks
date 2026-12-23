@@ -9,7 +9,7 @@ Disks for the [Singularity Desktop Environment](https://github.com/singularityos
 ## Requirements
 
 - [Meson](https://mesonbuild.com/) ≥ 1.0
-- Foundation SDK 1.7.0
+- Foundation SDK
 - [sit](https://github.com/singularityos-lab/sit) and [libsinty](https://github.com/singularityos-lab/libsinty)
 
 ## Build & Install

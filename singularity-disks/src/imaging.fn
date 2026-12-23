@@ -268,17 +268,13 @@ struct ImageDialog implements cells.Handle<ImageDialog> {
             all.SetName(i18n.TrIn("singularity-disks", "All Files"))
             all.AddPattern("*")
             const filters = sinty.NewFileFilters()
-            filters.Append(filter)
-            filters.Append(all)
-            dialog.SetFilters(filters)
+            filters.Add(filter)
+            filters.Add(all)
+            filters.Apply(dialog)
             const owner = self.Clone()
             fibers.Start(fn() void capture(dialog, $owner) {
-                const outcome = dialog.Open(.Some(owner.Clone()), .None)
-                var failure Option<values.Fault> = .None
-                while true {
-                    owner.ApplyFile(outcome)
-                    break
-                }
+                const outcome = appcore.ChooseOpen(.Some(owner.base().Window), dialog) else { return }
+                owner.ApplyFile(outcome)
             })
         } else {
             dialog.SetTitle(i18n.TrIn("singularity-disks", "Save Disk Image"))
@@ -287,12 +283,8 @@ struct ImageDialog implements cells.Handle<ImageDialog> {
             dialog.SetInitialName(stem + " " + platform.DateTimeNowLocal().Format("%Y-%m-%d %H%M") + ".img")
             const owner = self.Clone()
             fibers.Start(fn() void capture(dialog, $owner) {
-                const outcome = dialog.Save(.Some(owner.Clone()), .None)
-                var failure Option<values.Fault> = .None
-                while true {
-                    owner.ApplyFile(outcome)
-                    break
-                }
+                const outcome = appcore.ChooseSave(.Some(owner.base().Window), dialog) else { return }
+                owner.ApplyFile(outcome)
             })
         }
     }
@@ -582,17 +574,12 @@ struct AttachImageDialog implements cells.Handle<AttachImageDialog> {
         dialog.SetTitle(i18n.TrIn("singularity-disks", "Choose Disk Image"))
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Open(.Some(owner.Clone()), .None)
-            var failure Option<values.Fault> = .None
-            while true {
-                const chosen = outcome
-                if chosen.IsNull() || chosen.GetPath().IsNone() return
-                owner.SetFile(chosen.Clone())
-                owner.FileLabel().SetLabel(cells.OrEmpty(chosen.GetPath()))
-                owner.FileLabel().RemoveCssClass("dim-label")
-                owner.base.Primary().SetSensitive(true)
-                break
-            }
+            const chosen = appcore.ChooseOpen(.Some(owner.base.base().Window), dialog) else { return }
+            if chosen.GetPath().IsNone() return
+            owner.SetFile(chosen.Clone())
+            owner.FileLabel().SetLabel(cells.OrEmpty(chosen.GetPath()))
+            owner.FileLabel().RemoveCssClass("dim-label")
+            owner.base.Primary().SetSensitive(true)
         })
     }
 
