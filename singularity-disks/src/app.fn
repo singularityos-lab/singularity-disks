@@ -12,7 +12,7 @@ import std.format
 import texts
 
 /// The Disks application, shared by its windows and dialogs.
-struct DisksApp implements cells.Handle<DisksApp> {
+struct DisksApp {
     host Option<sinty.AppHost>
 
     fn Clone(self) DisksApp { DisksApp { host = self.host } }
@@ -56,7 +56,7 @@ struct DisksApp implements cells.Handle<DisksApp> {
     fn ShowWindow(self) void {
         const window = match self.Native().GetActiveWindow() {
             Some(active): active
-            None: NewDisksWindow(self).base().Window
+            None: NewDisksWindow(self.Clone()).base().Window
         }
         window.Present()
         if !self.AttachPending() { return }
@@ -77,7 +77,7 @@ struct DisksApp implements cells.Handle<DisksApp> {
     fn ShowAttach(self) void {
         const window = DisksWindowOf(self.Native().GetActiveWindow())
         if window.IsNull() || window.DisksClient().IsNull() { return }
-        const dialog = NewAttachImageDialog(self, window.DisksClient())
+        const dialog = NewAttachImageDialog(self.Clone(), window.DisksClient())
         dialog.base.base().Window.SetTransientFor(window.base().Window)
         dialog.base.base().OpenDialog()
     }
@@ -264,9 +264,9 @@ fn reached($step sinty.StartupStep<disksState>) sinty.StartupStep<disksState> {
 
 /// The windows of an application, copied so they can close while they are walked.
 fn windowsOf(application sit.Application) cells.List<sit.Window> {
-    const found = application.GetWindows()
-    const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { left.Same(right) })
-    for at in range(0, found.Len()) {
+    var found = application.GetWindows()
+    const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { windowKey(left) == windowKey(right) })
+    for at in range(0, found.Len(), 1) {
         const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
         each.Add(taken)
     }

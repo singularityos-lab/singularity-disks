@@ -249,7 +249,7 @@ struct FormDialog implements cells.Handle<FormDialog> {
 
     /// Lays out the title, the scrolled form, the error and the two buttons.
     fn build(self, app sit.Application, title String, actionValue String, destructive bool) void {
-        const made = self
+        const made = self.Clone()
         made.base().Window.SetTitle(title)
         made.base().Window.SetDefaultSize(520, -1)
         made.base().Window.SetTransientFor(values.Must(DialogParent(app, made.base().Window)))
@@ -369,23 +369,12 @@ struct FormDialog implements cells.Handle<FormDialog> {
         self.Spinner().Start()
         const owner = self.Clone()
         fibers.Start(fn() void capture($owner) {
-            const outcome = owner.Perform()
-            var failure Option<values.Fault> = .None
-            while true {
-                const done = outcome else fault {
-                    failure = .Some(fault)
-                    break
-                }
-                discard done
-                owner.base().CloseDialog()
-                break
+            const done = owner.Perform() else fault {
+                owner.Fail(DisksWindowDescribeError(fault))
+                return
             }
-            match failure {
-                Some(e): {
-                    owner.Fail(DisksWindowDescribeError(e))
-                }
-                None: {}
-            }
+            discard done
+            owner.base().CloseDialog()
         })
     }
 
@@ -1005,7 +994,7 @@ fn NewCreatePartitionDialog(app DisksApp, client disks.UDisksClient, table disks
     made.base.Body().Append(freeAfter)
     if made.Dos() && !free.Logical() {
         made.SetKind(.Some(sinty.NewChoiceButtonFromStrings(values.PlainTexts(cells.TextsOf([i18n.TrIn("singularity-disks", "Primary"), i18n.TrIn("singularity-disks", "Extended (holds more partitions)")])))))
-        discard made.base.Row(i18n.TrIn("singularity-disks", "Partition Kind"), values.Must(made.Kind()))
+        discard made.base.Row(i18n.TrIn("singularity-disks", "Partition Kind"), values.Must(made.Kind()).AsWidget())
     }
     if !made.Dos() {
         made.SetNameEntry(.Some(sit.NewEntry()))
@@ -1175,7 +1164,7 @@ fn NewEditPartitionDialog(app DisksApp, table disks.UObject, partition disks.UOb
         values.Must(made.NameEntry()).SetText(partition.Str(IfacePartition(), "Name"))
         values.Must(made.NameEntry()).SetPlaceholderText(i18n.TrIn("singularity-disks", "Partition Name"))
         values.Must(made.NameEntry()).SetMaxLength(36)
-        discard made.base.Row(i18n.TrIn("singularity-disks", "Name"), values.Must(made.NameEntry()))
+        discard made.base.Row(i18n.TrIn("singularity-disks", "Name"), values.Must(made.NameEntry()).AsWidget())
     }
     made.SetFlags(partition.U64(IfacePartition(), "Flags"))
     if made.Dos() {
@@ -1940,14 +1929,9 @@ fn NewNoticeDialog(app sit.Application, title String, message String) NoticeDial
 }
 
 fn DialogParent(app sit.Application, dialog sit.Window) Option<sit.Window> {
-    const found = app.GetWindows()
-    const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
-    for at in range(0, found.Len()) {
-        const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
-        each.Add(taken)
-    }
-    for w in each.Items() {
-        if !w.Same(dialog) && w.GetVisible() return .Some(w)
+    const shown = windowKey(dialog)
+    for w in windowsOf(app).Items() {
+        if windowKey(w) != shown && w.GetVisible() return .Some(w)
     }
     return .None
 }

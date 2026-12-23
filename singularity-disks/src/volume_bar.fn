@@ -267,7 +267,7 @@ struct VolumeBar implements cells.Handle<VolumeBar> {
         }
         var x = 1.0
         const fg = self.base().GetColor()
-        const layout = self.base().CreatePangoLayout("")
+        var layout = self.base().CreatePangoLayout("")
         for i in range(0, n, 1) {
             const seg = self.Segments().At(i)
             if seg.Logical() continue
@@ -384,7 +384,7 @@ struct VolumeBar implements cells.Handle<VolumeBar> {
             } else {
                 cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
             }
-            layout.Show(cr)
+            sit.ShowLayout(cr, &layout)
             if !clear.IsNull() && sh > 40.0 {
                 var innerTitle = clear.Str(IfaceBlock(), "IdLabel")
                 if innerTitle == "" {
@@ -396,7 +396,7 @@ struct VolumeBar implements cells.Handle<VolumeBar> {
                 lh = size2.Height
                 cr.MoveTo(sx + 9.0, sy + sh / 2.0 + (sh / 2.0 - 3.0 - f64.From(lh)) / 2.0)
                 cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
-                layout.Show(cr)
+                sit.ShowLayout(cr, &layout)
             }
         }
     }

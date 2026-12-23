@@ -81,7 +81,7 @@ struct BenchmarkChart implements cells.Handle<BenchmarkChart> {
                 break
             }
         }
-        const layout = self.base().CreatePangoLayout("")
+        var layout = self.base().CreatePangoLayout("")
         var lw = 0
         var lh = 0
         for i in range(0, 4 + 1, 2) {
@@ -114,11 +114,11 @@ struct BenchmarkChart implements cells.Handle<BenchmarkChart> {
                 h = size.Height
                 cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.6)
                 cr.MoveTo(left - 6.0 - f64.From(w), y2 - f64.From(h) / 2.0)
-                layout.Show(cr)
+                sit.ShowLayout(cr, &layout)
             }
         }
         if self.Xs().Size() == 0 return
-        const accent = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+        var accent = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
         const parsed = sit.ParseRgba("#3584e4")
         match parsed {
             Some(color): { accent = color }
@@ -299,7 +299,8 @@ struct BenchmarkDialog implements cells.Handle<BenchmarkDialog> {
         const share = size / values.UlongOfI32(BenchmarkDialogSamples())
         const asked = values.MulU64(values.MulU64(values.UlongOfF64(self.SampleMb().GetValue()), 1000), 1000)
         const wished = wholePages(if asked < share { asked } else { share })
-        const sample = if wished < 4096 { u64.From(4096) } else { wished }
+        const smallest u64 = 4096
+        const sample = if wished < smallest { smallest } else { wished }
         const failure = self.measureRate(fd, size, sample)
         const problem = if failure.IsNone() && self.Stop() == 0 { self.measureAccess(fd, size) } else { failure }
         closeDescriptor(fd)

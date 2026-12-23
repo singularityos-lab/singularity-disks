@@ -105,6 +105,8 @@ struct SmartDialog implements cells.Handle<SmartDialog> {
 
     fn EnabledSwitch(self) sit.Switch { cells.Read(self.cell, fn(data smartDialogData) sit.Switch { values.Must(data.enabledSwitch) }) }
 
+    fn HasEnabledSwitch(self) bool { cells.Read(self.cell, fn(data smartDialogData) bool { data.enabledSwitch.IsSome() }) }
+
     fn SetEnabledSwitch(self, value sit.Switch) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.enabledSwitch = .Some(value) }) }
 
     fn ErrorLabel(self) sit.Label { cells.Read(self.cell, fn(data smartDialogData) sit.Label { values.Must(data.errorLabel) }) }
@@ -231,7 +233,7 @@ struct SmartDialog implements cells.Handle<SmartDialog> {
                 row += 1
                 self.AddSummary(before, i18n.TrIn("singularity-disks", "Bad Sectors"), format.I64(bad))
             }
-            if !self.EnabledSwitch().IsNull() && self.EnabledSwitch().GetActive() != self.Drive().Flag(i, "SmartEnabled") {
+            if self.HasEnabledSwitch() && self.EnabledSwitch().GetActive() != self.Drive().Flag(i, "SmartEnabled") {
                 self.EnabledSwitch().SetActive(self.Drive().Flag(i, "SmartEnabled"))
             }
         }

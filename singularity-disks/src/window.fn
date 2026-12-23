@@ -178,9 +178,9 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
 
     fn SetPageSignature(self, value String) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.pageSignature = strings.Copy(value) }) }
 
-    fn KeyGroup(self) sit.SizeGroup { cells.Read(self.cell, fn(data disksWindowData) sit.SizeGroup { data.keyGroup.Clone() }) }
+    fn KeyGroup(self) sit.SizeGroup { cells.Read(self.cell, fn(data disksWindowData) sit.SizeGroup { data.keyGroup }) }
 
-    fn SetKeyGroup(self, value sit.SizeGroup) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.keyGroup = value.Clone() }) }
+    fn SetKeyGroup(self, value sit.SizeGroup) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.keyGroup = value }) }
 
     fn Rows(self) cells.Map<String, sinty.SidebarRow> { cells.Read(self.cell, fn(data disksWindowData) cells.Map<String, sinty.SidebarRow> { data.rows.Clone() }) }
 
@@ -189,10 +189,10 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
     fn MenuAction(self, name String, callback Action) void {
         const a = sit.NewSimpleAction(name, .None)
         const callback2 = callback.Clone()
-        const chosen = fn(parameter appcore.Variant) void capture($callback2) {
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($callback2) {
+            discard value.IsSome()
             callback2.Call()
-        }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        })
         a.SetEnabled(false)
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
     }
@@ -217,17 +217,17 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
     fn InstallMenuActions(self) void {
         const closeAction = sit.NewSimpleAction("close", .None)
         const owner = self.Clone()
-        const chosen = fn(parameter appcore.Variant) void capture($owner) {
+        discard closeAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($owner) {
+            discard value.IsSome()
             owner.base().Window.Close()
-        }
-        discard closeAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(closeAction)
         const sidebarAction = sit.NewSimpleAction("toggle-sidebar", .None)
         const owner2 = self.Clone()
-        const chosen2 = fn(parameter appcore.Variant) void capture($owner2) {
+        discard sidebarAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($owner2) {
+            discard value.IsSome()
             owner2.base().SetSidebarVisible(!owner2.base().SidebarVisible())
-        }
-        discard sidebarAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(sidebarAction)
         const owner3 = self.Clone()
         self.MenuAction("format-disk", NewAction(fn() void capture($owner3) {
@@ -612,8 +612,8 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
             if cells.Or(sinty.WidgetData(values.Must(child), "disks-key"), "") == "1" {
                 self.KeyGroup().RemoveWidget(values.Must(child))
             }
-            if !container.AsGrid().IsNone() {
-                values.Must(container.AsGrid()).Remove(values.Must(child))
+            if !sit.GridOf(container).IsNone() {
+                values.Must(sit.GridOf(container)).Remove(values.Must(child))
             } else {
                 if !container.AsBox().IsNone() {
                     values.Must(container.AsBox()).Remove(values.Must(child))
@@ -1065,10 +1065,12 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
                 const mount2 = strings.Copy(mount)
                 const owner2 = self.Clone()
                 discard open.OnClicked(fn() void capture($mount2, $owner2) {
-                    const launcher = sit.NewFileLauncher(.Some(platform.FileForPath(mount2)))
-                    const owner = owner2.Clone()
-                    fibers.Start(fn() void capture(launcher, $owner) {
-                        discard launcher.Launch(.Some(owner.Clone()), .None)
+                    const launcher = sit.NewFileLauncher(.Some(strings.Copy(mount2)))
+                    launcher.LaunchAsync(.Some(owner2.base().Window), .None, fn(outcome Result<bool, sit.LaunchError>) void {
+                        match outcome {
+                            Ok(_): {}
+                            Err(_): {}
+                        }
                     })
                 })
                 r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Mounted At"), cells.Join(", ", points), .Some(open.AsWidget()))
@@ -1364,11 +1366,7 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
             None: {}
         }
         if !found.IsNone() {
-            const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
-            rect.X = values.IntOfF64(bounds.X)
-            rect.Y = values.IntOfF64(bounds.Y)
-            rect.Width = values.IntOfF64(bounds.Width)
-            rect.Height = values.IntOfF64(bounds.Height)
+            const rect = sit.Rectangle { X = values.IntOfF64(bounds.X) Y = values.IntOfF64(bounds.Y) Width = values.IntOfF64(bounds.Width) Height = values.IntOfF64(bounds.Height) }
             menu.Popover.SetPointingTo(.Some(rect))
         }
         menu.Popover.SetPosition(sit.PositionType.Bottom)
