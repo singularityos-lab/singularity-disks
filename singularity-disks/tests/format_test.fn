@@ -1,29 +1,28 @@
 package main
 
-import std.testing
 import std.text as strings
 
 test "groups the digits of a number" {
-    testing.Expect(FormatGroupDigits(0) == "0")
-    testing.Expect(FormatGroupDigits(999) == "999")
-    testing.Expect(FormatGroupDigits(1000) == "1,000")
-    testing.Expect(FormatGroupDigits(1234567890) == "1,234,567,890")
+    expect(FormatGroupDigits(0) == "0")
+    expect(FormatGroupDigits(999) == "999")
+    expect(FormatGroupDigits(1000) == "1,000")
+    expect(FormatGroupDigits(1234567890) == "1,234,567,890")
 }
 
 test "parses a size" {
-    testing.Expect(FormatParseSize("1,5", 1000) == 1500)
-    testing.Expect(FormatParseSize("2", 1000000) == 2000000)
-    testing.Expect(FormatParseSize("-3", 1000) == 0)
-    testing.Expect(FormatParseSize("abc", 1000) == 0)
+    expect(FormatParseSize("1,5", 1000) == 1500)
+    expect(FormatParseSize("2", 1000000) == 2000000)
+    expect(FormatParseSize("-3", 1000) == 0)
+    expect(FormatParseSize("abc", 1000) == 0)
 }
 
 test "names filesystems and partition types" {
-    testing.Expect(FormatFilesystemName("ext4", "") == "Ext4")
-    testing.Expect(FormatFilesystemName("vfat", "FAT32") == "FAT (FAT32)")
-    testing.Expect(FormatGptTypeName("C12A7328-F81F-11D2-BA4B-00A0C93EC93B") == "EFI System")
-    testing.Expect(FormatDosTypeName("0x83") == "Linux")
-    testing.Expect(FormatDosTypeName("0x5") == "Extended")
-    testing.Expect(FormatDosTypeName("0x99") == "0x99")
+    expect(FormatFilesystemName("ext4", "") == "Ext4")
+    expect(FormatFilesystemName("vfat", "FAT32") == "FAT (FAT32)")
+    expect(FormatGptTypeName("C12A7328-F81F-11D2-BA4B-00A0C93EC93B") == "EFI System")
+    expect(FormatDosTypeName("0x83") == "Linux")
+    expect(FormatDosTypeName("0x5") == "Extended")
+    expect(FormatDosTypeName("0x99") == "0x99")
 }
 
 test "offers the filesystems with their limits" {
@@ -31,23 +30,23 @@ test "offers the filesystems with their limits" {
     for option in FormatOptions().Items() {
         if option.Encrypted() {
             hasLuks = true
-            testing.Expect(option.FsType() == "ext4")
+            expect(option.FsType() == "ext4")
         }
-        testing.Expect(option.LabelMax() >= 0)
+        expect(option.LabelMax() >= 0)
     }
-    testing.Expect(hasLuks)
-    for id in FormatGptTypes().Items() { testing.Expect(FormatGptTypeName(id) != id) }
-    for id in FormatDosTypes().Items() { testing.Expect(!strings.StartsWith(FormatDosTypeName(id), "0x")) }
+    expect(hasLuks)
+    for id in FormatGptTypes().Items() { expect(FormatGptTypeName(id) != id) }
+    for id in FormatDosTypes().Items() { expect(!strings.StartsWith(FormatDosTypeName(id), "0x")) }
 }
 
 test "writes a temperature" {
-    testing.Expect(FormatTemperature(0.0) == "")
-    testing.Expect(FormatTemperature(273.15 + 40.0) == "40 °C")
+    expect(FormatTemperature(0.0) == "")
+    expect(FormatTemperature(273.15 + 40.0) == "40 °C")
 }
 
 test "estimates the writes a drive has left" {
-    testing.Expect(FormatWritesLeft(2000, 2) == 98000)
-    testing.Expect(FormatWritesLeft(2000, 0) == 0)
-    testing.Expect(FormatWritesLeft(2000, 100) == 0)
-    testing.Expect(FormatWritesLeft(2000, 120) == 0)
+    expect(FormatWritesLeft(2000, 2) == 98000)
+    expect(FormatWritesLeft(2000, 0) == 0)
+    expect(FormatWritesLeft(2000, 100) == 0)
+    expect(FormatWritesLeft(2000, 120) == 0)
 }
