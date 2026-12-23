@@ -1,0 +1,1933 @@
+package main
+
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import sit.gio as gio
+import std.format
+import std.text as strings
+
+struct actionData {
+    run fn() void
+}
+
+struct Action implements cells.Handle<Action> {
+    cell cells.Cell<actionData>
+
+    fn Clone(self) Action { Action { cell = self.cell.Clone() } }
+
+    fn Same(self, other Action) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data actionData) void { runAction(data.run) }) }
+}
+
+fn NoAction() Action { Action { cell = cells.NullCell<actionData>() } }
+
+fn NewAction($run fn() void) Action { Action { cell = cells.NewCell<actionData>(actionData { run = run }) } }
+
+fn runAction(call fn() void) void { call() }
+
+struct disksWindowData {
+    app DisksApp
+    client disks.UDisksClient
+    sidebar Option<sinty.AppSidebar>
+    stack Option<sit.Stack>
+    emptyPage Option<sinty.StatusPage>
+    welcomePage Option<sinty.WelcomePage>
+    page Option<sit.Box>
+    driveIcon Option<sit.Image>
+    driveTitle Option<sit.Label>
+    driveSubtitle Option<sit.Label>
+    driveMenuButton Option<sit.Button>
+    driveInfo Option<sit.Grid>
+    jobsBox Option<sit.Box>
+    volumeBar VolumeBar
+    barSlot Option<sit.Box>
+    volumeActions Option<sit.Box>
+    volumeInfo Option<sit.Grid>
+    volumesTitle Option<sit.Label>
+    selectedPath Option<String>
+    volumePath Option<String>
+    currentSegment Segment
+    currentInner disks.UObject
+    sidebarSignature String
+    pageSignature String
+    keyGroup sit.SizeGroup
+    rows cells.Map<String, sinty.SidebarRow>
+}
+
+struct DisksWindow implements cells.Handle<DisksWindow> {
+    native Option<sinty.AppWindow>
+    cell cells.Cell<disksWindowData>
+
+    fn Clone(self) DisksWindow { DisksWindow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other DisksWindow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppWindow { values.Must(self.native) }
+
+    fn App(self) DisksApp { cells.Read(self.cell, fn(data disksWindowData) DisksApp { data.app.Clone() }) }
+
+    fn SetApp(self, value DisksApp) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.app = value.Clone() }) }
+
+    fn Client(self) disks.UDisksClient { cells.Read(self.cell, fn(data disksWindowData) disks.UDisksClient { data.client.Clone() }) }
+
+    fn SetClient(self, value disks.UDisksClient) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.client = value.Clone() }) }
+
+    fn Sidebar(self) sinty.AppSidebar { cells.Read(self.cell, fn(data disksWindowData) sinty.AppSidebar { values.Must(data.sidebar) }) }
+
+    fn SetSidebar(self, value sinty.AppSidebar) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.sidebar = .Some(value) }) }
+
+    fn Stack(self) sit.Stack { cells.Read(self.cell, fn(data disksWindowData) sit.Stack { values.Must(data.stack) }) }
+
+    fn SetStack(self, value sit.Stack) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.stack = .Some(value) }) }
+
+    fn EmptyPage(self) sinty.StatusPage { cells.Read(self.cell, fn(data disksWindowData) sinty.StatusPage { values.Must(data.emptyPage) }) }
+
+    fn SetEmptyPage(self, value sinty.StatusPage) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.emptyPage = .Some(value) }) }
+
+    fn WelcomePage(self) sinty.WelcomePage { cells.Read(self.cell, fn(data disksWindowData) sinty.WelcomePage { values.Must(data.welcomePage) }) }
+
+    fn SetWelcomePage(self, value sinty.WelcomePage) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.welcomePage = .Some(value) }) }
+
+    fn Page(self) sit.Box { cells.Read(self.cell, fn(data disksWindowData) sit.Box { values.Must(data.page) }) }
+
+    fn SetPage(self, value sit.Box) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.page = .Some(value) }) }
+
+    fn DriveIcon(self) sit.Image { cells.Read(self.cell, fn(data disksWindowData) sit.Image { values.Must(data.driveIcon) }) }
+
+    fn SetDriveIcon(self, value sit.Image) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.driveIcon = .Some(value) }) }
+
+    fn DriveTitle(self) sit.Label { cells.Read(self.cell, fn(data disksWindowData) sit.Label { values.Must(data.driveTitle) }) }
+
+    fn SetDriveTitle(self, value sit.Label) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.driveTitle = .Some(value) }) }
+
+    fn DriveSubtitle(self) sit.Label { cells.Read(self.cell, fn(data disksWindowData) sit.Label { values.Must(data.driveSubtitle) }) }
+
+    fn SetDriveSubtitle(self, value sit.Label) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.driveSubtitle = .Some(value) }) }
+
+    fn DriveMenuButton(self) sit.Button { cells.Read(self.cell, fn(data disksWindowData) sit.Button { values.Must(data.driveMenuButton) }) }
+
+    fn SetDriveMenuButton(self, value sit.Button) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.driveMenuButton = .Some(value) }) }
+
+    fn DriveInfo(self) sit.Grid { cells.Read(self.cell, fn(data disksWindowData) sit.Grid { values.Must(data.driveInfo) }) }
+
+    fn SetDriveInfo(self, value sit.Grid) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.driveInfo = .Some(value) }) }
+
+    fn JobsBox(self) sit.Box { cells.Read(self.cell, fn(data disksWindowData) sit.Box { values.Must(data.jobsBox) }) }
+
+    fn SetJobsBox(self, value sit.Box) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.jobsBox = .Some(value) }) }
+
+    fn VolumeBar(self) VolumeBar { cells.Read(self.cell, fn(data disksWindowData) VolumeBar { data.volumeBar.Clone() }) }
+
+    fn SetVolumeBar(self, value VolumeBar) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.volumeBar = value.Clone() }) }
+
+    fn BarSlot(self) sit.Box { cells.Read(self.cell, fn(data disksWindowData) sit.Box { values.Must(data.barSlot) }) }
+
+    fn SetBarSlot(self, value sit.Box) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.barSlot = .Some(value) }) }
+
+    fn VolumeActions(self) sit.Box { cells.Read(self.cell, fn(data disksWindowData) sit.Box { values.Must(data.volumeActions) }) }
+
+    fn SetVolumeActions(self, value sit.Box) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.volumeActions = .Some(value) }) }
+
+    fn VolumeInfo(self) sit.Grid { cells.Read(self.cell, fn(data disksWindowData) sit.Grid { values.Must(data.volumeInfo) }) }
+
+    fn SetVolumeInfo(self, value sit.Grid) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.volumeInfo = .Some(value) }) }
+
+    fn VolumesTitle(self) sit.Label { cells.Read(self.cell, fn(data disksWindowData) sit.Label { values.Must(data.volumesTitle) }) }
+
+    fn SetVolumesTitle(self, value sit.Label) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.volumesTitle = .Some(value) }) }
+
+    fn SelectedPath(self) Option<String> { cells.Read(self.cell, fn(data disksWindowData) Option<String> { cells.CopyOption(data.selectedPath) }) }
+
+    fn SetSelectedPath(self, value Option<String>) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.selectedPath = cells.CopyOption(value) }) }
+
+    fn VolumePath(self) Option<String> { cells.Read(self.cell, fn(data disksWindowData) Option<String> { cells.CopyOption(data.volumePath) }) }
+
+    fn SetVolumePath(self, value Option<String>) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.volumePath = cells.CopyOption(value) }) }
+
+    fn CurrentSegment(self) Segment { cells.Read(self.cell, fn(data disksWindowData) Segment { data.currentSegment.Clone() }) }
+
+    fn SetCurrentSegment(self, value Segment) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.currentSegment = value.Clone() }) }
+
+    fn CurrentInner(self) disks.UObject { cells.Read(self.cell, fn(data disksWindowData) disks.UObject { data.currentInner.Clone() }) }
+
+    fn SetCurrentInner(self, value disks.UObject) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.currentInner = value.Clone() }) }
+
+    fn SidebarSignature(self) String { cells.Read(self.cell, fn(data disksWindowData) String { strings.Copy(data.sidebarSignature) }) }
+
+    fn SetSidebarSignature(self, value String) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.sidebarSignature = strings.Copy(value) }) }
+
+    fn PageSignature(self) String { cells.Read(self.cell, fn(data disksWindowData) String { strings.Copy(data.pageSignature) }) }
+
+    fn SetPageSignature(self, value String) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.pageSignature = strings.Copy(value) }) }
+
+    fn KeyGroup(self) sit.SizeGroup { cells.Read(self.cell, fn(data disksWindowData) sit.SizeGroup { data.keyGroup.Clone() }) }
+
+    fn SetKeyGroup(self, value sit.SizeGroup) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.keyGroup = value.Clone() }) }
+
+    fn Rows(self) cells.Map<String, sinty.SidebarRow> { cells.Read(self.cell, fn(data disksWindowData) cells.Map<String, sinty.SidebarRow> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.Map<String, sinty.SidebarRow>) void { self.cell.Edit(fn(&data disksWindowData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn MenuAction(self, name String, callback Action) void {
+        const a = sit.NewSimpleAction(name, .None)
+        const callback2 = callback.Clone()
+        const chosen = fn(parameter appcore.Variant) void capture($callback2) {
+            callback2.Call()
+        }
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        a.SetEnabled(false)
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
+    }
+
+    fn Enable(self, name String, on bool) void {
+        const a = values.Must(self.base().Window.AsApplicationWindow()).LookupAction(name)
+        if !a.IsNone() {
+            values.Must(a).SetEnabled(on)
+        }
+    }
+
+    fn SelectedTarget(self) disks.UObject {
+        return self.Client().Lookup(self.SelectedPath()) if !self.Client().IsNull() else disks.NoUObject()
+    }
+
+    fn SelectedBlock(self) disks.UObject {
+        if self.SelectedTarget().IsNull() || self.CurrentSegment().IsNull() || self.CurrentSegment().Free() return disks.NoUObject()
+        const found = self.CurrentInner()
+        return found.Clone() if !found.IsNull() else self.CurrentSegment().Block()
+    }
+
+    fn InstallMenuActions(self) void {
+        const closeAction = sit.NewSimpleAction("close", .None)
+        const owner = self.Clone()
+        const chosen = fn(parameter appcore.Variant) void capture($owner) {
+            owner.base().Window.Close()
+        }
+        discard closeAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(closeAction)
+        const sidebarAction = sit.NewSimpleAction("toggle-sidebar", .None)
+        const owner2 = self.Clone()
+        const chosen2 = fn(parameter appcore.Variant) void capture($owner2) {
+            owner2.base().SetSidebarVisible(!owner2.base().SidebarVisible())
+        }
+        discard sidebarAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        values.Must(self.base().Window.AsApplicationWindow()).AddAction(sidebarAction)
+        const owner3 = self.Clone()
+        self.MenuAction("format-disk", NewAction(fn() void capture($owner3) {
+            const t = owner3.SelectedTarget()
+            const disk = owner3.DiskBlock(t) if !t.IsNull() else disks.NoUObject()
+            if !disk.IsNull() {
+                NewFormatDiskDialog(owner3.App(), disk).base.base().OpenDialog()
+            }
+        }))
+        const owner4 = self.Clone()
+        self.MenuAction("create-disk-image", NewAction(fn() void capture($owner4) {
+            const t = owner4.SelectedTarget()
+            const disk = owner4.DiskBlock(t) if !t.IsNull() else disks.NoUObject()
+            if !disk.IsNull() {
+                NewImageDialog(owner4.App(), disk, false).base().OpenDialog()
+            }
+        }))
+        const owner5 = self.Clone()
+        self.MenuAction("restore-disk-image", NewAction(fn() void capture($owner5) {
+            const t = owner5.SelectedTarget()
+            const disk = owner5.DiskBlock(t) if !t.IsNull() else disks.NoUObject()
+            if !disk.IsNull() {
+                NewImageDialog(owner5.App(), disk, true).base().OpenDialog()
+            }
+        }))
+        const owner6 = self.Clone()
+        self.MenuAction("benchmark-disk", NewAction(fn() void capture($owner6) {
+            const t = owner6.SelectedTarget()
+            const disk = owner6.DiskBlock(t) if !t.IsNull() else disks.NoUObject()
+            if !disk.IsNull() {
+                NewBenchmarkDialog(owner6.App(), disk).base().OpenDialog()
+            }
+        }))
+        const owner7 = self.Clone()
+        self.MenuAction("drive-health", NewAction(fn() void capture($owner7) {
+            const t = owner7.SelectedTarget()
+            if !t.IsNull() {
+                NewSmartDialog(owner7.App(), owner7.Client(), t).base().OpenDialog()
+            }
+        }))
+        const owner8 = self.Clone()
+        self.MenuAction("drive-settings", NewAction(fn() void capture($owner8) {
+            const t = owner8.SelectedTarget()
+            if !t.IsNull() {
+                NewDriveSettingsDialog(owner8.App(), t).base.base().OpenDialog()
+            }
+        }))
+        const owner10 = self.Clone()
+        self.MenuAction("standby", NewAction(fn() void capture($owner10) {
+            const t = owner10.SelectedTarget()
+            if !t.IsNull() {
+                const owner9 = owner10.Clone()
+                const t2 = t.Clone()
+                fibers.Start(fn() void capture($owner9, $t2) {
+                    owner9.RunCall(t2, IfaceAta(), "PmStandby", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                })
+            }
+        }))
+        const owner12 = self.Clone()
+        self.MenuAction("wake-up", NewAction(fn() void capture($owner12) {
+            const t = owner12.SelectedTarget()
+            if !t.IsNull() {
+                const owner11 = owner12.Clone()
+                const t2 = t.Clone()
+                fibers.Start(fn() void capture($owner11, $t2) {
+                    owner11.RunCall(t2, IfaceAta(), "PmWakeup", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                })
+            }
+        }))
+        const owner14 = self.Clone()
+        self.MenuAction("eject", NewAction(fn() void capture($owner14) {
+            const t = owner14.SelectedTarget()
+            if !t.IsNull() {
+                const owner13 = owner14.Clone()
+                const t2 = t.Clone()
+                fibers.Start(fn() void capture($owner13, $t2) {
+                    owner13.Eject(t2, owner13.DiskBlock(t2), false)
+                })
+            }
+        }))
+        const owner16 = self.Clone()
+        self.MenuAction("safely-remove", NewAction(fn() void capture($owner16) {
+            const t = owner16.SelectedTarget()
+            if !t.IsNull() {
+                const owner15 = owner16.Clone()
+                const t2 = t.Clone()
+                fibers.Start(fn() void capture($owner15, $t2) {
+                    owner15.Eject(t2, owner15.DiskBlock(t2), true)
+                })
+            }
+        }))
+        const owner18 = self.Clone()
+        self.MenuAction("detach-image", NewAction(fn() void capture($owner18) {
+            const t = owner18.SelectedTarget()
+            if !t.IsNull() {
+                const owner17 = owner18.Clone()
+                const t2 = t.Clone()
+                fibers.Start(fn() void capture($owner17, $t2) {
+                    owner17.Detach(t2)
+                })
+            }
+        }))
+        const owner19 = self.Clone()
+        self.MenuAction("create-partition", NewAction(fn() void capture($owner19) {
+            const t = owner19.SelectedTarget()
+            const disk = owner19.DiskBlock(t) if !t.IsNull() else disks.NoUObject()
+            if !disk.IsNull() && !owner19.CurrentSegment().IsNull() && owner19.CurrentSegment().Free() {
+                NewCreatePartitionDialog(owner19.App(), owner19.Client(), disk, owner19.CurrentSegment()).base.base().OpenDialog()
+            }
+        }))
+        const owner21 = self.Clone()
+        self.MenuAction("mount", NewAction(fn() void capture($owner21) {
+            const b = owner21.SelectedBlock()
+            if !b.IsNull() {
+                const owner20 = owner21.Clone()
+                const b2 = b.Clone()
+                fibers.Start(fn() void capture($owner20, $b2) {
+                    owner20.Mount(b2)
+                })
+            }
+        }))
+        const owner23 = self.Clone()
+        self.MenuAction("unmount", NewAction(fn() void capture($owner23) {
+            const b = owner23.SelectedBlock()
+            if !b.IsNull() {
+                const owner22 = owner23.Clone()
+                const b2 = b.Clone()
+                fibers.Start(fn() void capture($owner22, $b2) {
+                    owner22.RunCall(b2, IfaceFilesystem(), "Unmount", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                })
+            }
+        }))
+        const owner24 = self.Clone()
+        self.MenuAction("unlock", NewAction(fn() void capture($owner24) {
+            if !owner24.SelectedBlock().IsNull() {
+                NewUnlockDialog(owner24.App(), owner24.CurrentSegment().Block()).base.base().OpenDialog()
+            }
+        }))
+        const owner26 = self.Clone()
+        self.MenuAction("lock", NewAction(fn() void capture($owner26) {
+            if owner26.SelectedBlock().IsNull() return
+            const clearObj = owner26.Client().Cleartext(owner26.CurrentSegment().Block())
+            if !clearObj.IsNull() {
+                const owner25 = owner26.Clone()
+                const clearObj2 = clearObj.Clone()
+                fibers.Start(fn() void capture($owner25, $clearObj2) {
+                    owner25.LockVolume(owner25.CurrentSegment().Block(), clearObj2)
+                })
+            }
+        }))
+        const owner27 = self.Clone()
+        self.MenuAction("format-volume", NewAction(fn() void capture($owner27) {
+            const b = owner27.SelectedBlock()
+            if !b.IsNull() {
+                NewFormatVolumeDialog(owner27.App(), owner27.Client(), b).base.base().OpenDialog()
+            }
+        }))
+        const owner28 = self.Clone()
+        self.MenuAction("edit-partition", NewAction(fn() void capture($owner28) {
+            if owner28.SelectedBlock().IsNull() return
+            const table = owner28.Client().Lookup(.Some(owner28.CurrentSegment().Block().Str(IfacePartition(), "Table")))
+            if !table.IsNull() {
+                NewEditPartitionDialog(owner28.App(), table, owner28.CurrentSegment().Block()).base.base().OpenDialog()
+            }
+        }))
+        const owner29 = self.Clone()
+        self.MenuAction("resize", NewAction(fn() void capture($owner29) {
+            const t = owner29.SelectedTarget()
+            if !owner29.SelectedBlock().IsNull() {
+                NewResizeDialog(owner29.App(), owner29.Client(), owner29.CurrentSegment().Block(), owner29.ResizeLimit(owner29.DiskBlock(t), owner29.CurrentSegment())).base.base().OpenDialog()
+            }
+        }))
+        const owner30 = self.Clone()
+        self.MenuAction("rename", NewAction(fn() void capture($owner30) {
+            const b = owner30.SelectedBlock()
+            if !b.IsNull() {
+                NewLabelDialog(owner30.App(), b).base.base().OpenDialog()
+            }
+        }))
+        const owner31 = self.Clone()
+        self.MenuAction("mount-options", NewAction(fn() void capture($owner31) {
+            const b = owner31.SelectedBlock()
+            if !b.IsNull() {
+                NewMountOptionsDialog(owner31.App(), b).base.base().OpenDialog()
+            }
+        }))
+        const owner33 = self.Clone()
+        self.MenuAction("check-filesystem", NewAction(fn() void capture($owner33) {
+            const b = owner33.SelectedBlock()
+            if !b.IsNull() {
+                const owner32 = owner33.Clone()
+                const b2 = b.Clone()
+                fibers.Start(fn() void capture($owner32, $b2) {
+                    owner32.CheckFilesystem(b2, false)
+                })
+            }
+        }))
+        const owner35 = self.Clone()
+        self.MenuAction("repair-filesystem", NewAction(fn() void capture($owner35) {
+            const b = owner35.SelectedBlock()
+            if !b.IsNull() {
+                const owner34 = owner35.Clone()
+                const b2 = b.Clone()
+                fibers.Start(fn() void capture($owner34, $b2) {
+                    owner34.CheckFilesystem(b2, true)
+                })
+            }
+        }))
+        const owner36 = self.Clone()
+        self.MenuAction("change-passphrase", NewAction(fn() void capture($owner36) {
+            if !owner36.SelectedBlock().IsNull() {
+                NewPassphraseDialog(owner36.App(), owner36.CurrentSegment().Block()).base.base().OpenDialog()
+            }
+        }))
+        const owner37 = self.Clone()
+        self.MenuAction("create-volume-image", NewAction(fn() void capture($owner37) {
+            if !owner37.SelectedBlock().IsNull() {
+                NewImageDialog(owner37.App(), owner37.CurrentSegment().Block(), false).base().OpenDialog()
+            }
+        }))
+        const owner38 = self.Clone()
+        self.MenuAction("restore-volume-image", NewAction(fn() void capture($owner38) {
+            if !owner38.SelectedBlock().IsNull() {
+                NewImageDialog(owner38.App(), owner38.CurrentSegment().Block(), true).base().OpenDialog()
+            }
+        }))
+        const owner39 = self.Clone()
+        self.MenuAction("benchmark-volume", NewAction(fn() void capture($owner39) {
+            if !owner39.SelectedBlock().IsNull() {
+                NewBenchmarkDialog(owner39.App(), owner39.CurrentSegment().Block()).base().OpenDialog()
+            }
+        }))
+        const owner40 = self.Clone()
+        self.MenuAction("delete-partition", NewAction(fn() void capture($owner40) {
+            if !owner40.SelectedBlock().IsNull() {
+                owner40.ConfirmDelete(owner40.CurrentSegment().Block())
+            }
+        }))
+    }
+
+    fn SyncActions(self) void {
+        const target = self.SelectedTarget()
+        const disk = self.DiskBlock(target) if !target.IsNull() else disks.NoUObject()
+        const hasDisk = !disk.IsNull() && disk.U64(IfaceBlock(), "Size") > 0
+        const drive = !target.IsNull() && target.Has(IfaceDrive())
+        const ata = drive && target.Has(IfaceAta())
+        const pm = ata && target.Flag(IfaceAta(), "PmSupported") && target.Flag(IfaceAta(), "PmEnabled")
+        self.Enable("format-disk", hasDisk)
+        self.Enable("create-disk-image", hasDisk)
+        self.Enable("restore-disk-image", hasDisk)
+        self.Enable("benchmark-disk", hasDisk)
+        self.Enable("drive-health", drive && (ata || target.Has(IfaceNvme())))
+        self.Enable("drive-settings", ata)
+        self.Enable("standby", pm)
+        self.Enable("wake-up", pm)
+        self.Enable("eject", drive && target.Flag(IfaceDrive(), "Ejectable"))
+        self.Enable("safely-remove", drive && target.Flag(IfaceDrive(), "CanPowerOff"))
+        self.Enable("detach-image", !target.IsNull() && target.Has(IfaceLoop()))
+        self.Enable("create-partition", !target.IsNull() && !self.CurrentSegment().IsNull() && self.CurrentSegment().Free() && !disk.IsNull() && disk.Has(IfaceTable()))
+        const block = self.SelectedBlock()
+        const part = self.CurrentSegment().Block() if !block.IsNull() else disks.NoUObject()
+        const fs = !block.IsNull() && block.Has(IfaceFilesystem())
+        const mounted = fs && block.MountPoints().Size() > 0
+        const encrypted = !part.IsNull() && part.Has(IfaceEncrypted())
+        const unlocked = encrypted && !self.Client().Cleartext(part).IsNull()
+        const swap = !block.IsNull() && block.Has(IfaceSwap()) && block.Flag(IfaceSwap(), "Active")
+        const isPart = !part.IsNull() && part.Has(IfacePartition()) && self.CurrentInner().IsNull()
+        const container = !part.IsNull() && part.Has(IfacePartition()) && part.Flag(IfacePartition(), "IsContainer")
+        const busy = self.CurrentInner().IsNull() && unlocked || mounted || swap
+        self.Enable("mount", fs && !mounted)
+        self.Enable("unmount", mounted)
+        self.Enable("unlock", encrypted && !unlocked)
+        self.Enable("lock", unlocked)
+        self.Enable("format-volume", !block.IsNull() && !busy && !container)
+        self.Enable("edit-partition", isPart && !self.Client().Lookup(.Some(part.Str(IfacePartition(), "Table"))).IsNull())
+        self.Enable("resize", isPart && !container && !unlocked)
+        self.Enable("rename", fs)
+        self.Enable("mount-options", fs)
+        self.Enable("check-filesystem", fs && !busy)
+        self.Enable("repair-filesystem", fs && !busy)
+        self.Enable("change-passphrase", encrypted)
+        self.Enable("create-volume-image", !block.IsNull())
+        self.Enable("restore-volume-image", !block.IsNull() && !busy)
+        self.Enable("benchmark-volume", !block.IsNull())
+        self.Enable("delete-partition", isPart && !mounted && !swap && !unlocked)
+    }
+
+    fn ConnectService(self) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = disks.CreateUDisksClient() else fault {
+                failure = .Some(fault)
+                break
+            }
+            self.SetClient(got.Clone())
+            break
+        }
+        match failure {
+            Some(e): {
+                self.EmptyPage().SetIconName("dialog-error-symbolic")
+                self.EmptyPage().SetTitle(i18n.TrIn("singularity-disks", "Disks Are Not Available"))
+                self.EmptyPage().SetDescription(i18n.Fill1(i18n.TrIn("singularity-disks", "The disk service could not be reached: %s"), DisksWindowDescribeError(e)))
+                return
+            }
+            None: {}
+        }
+        self.SetVolumeBar(NewVolumeBar(self.Client()))
+        const owner = self.Clone()
+        discard self.VolumeBar().OnActivated(fn(value1 Segment, value2 disks.UObject) void capture($owner) { discard owner.OnVolume(value1, value2) })
+        self.BarSlot().Append(self.VolumeBar().base())
+        const owner2 = self.Clone()
+        discard self.Client().OnChanged(fn() void capture($owner2) { discard owner2.Refresh() })
+        self.Refresh()
+    }
+
+    fn DisksClient(self) disks.UDisksClient {
+        return self.Client()
+    }
+
+    fn BuildPage(self) sit.WidgetRef {
+        self.SetPage(sit.NewBox(sit.Orientation.Vertical, 18))
+        self.Page().SetMarginTop(24)
+        self.Page().SetMarginBottom(24)
+        self.Page().SetMarginStart(28)
+        self.Page().SetMarginEnd(28)
+        const header = sit.NewBox(sit.Orientation.Horizontal, 16)
+        self.SetDriveIcon(sit.NewImage())
+        self.DriveIcon().SetPixelSize(56)
+        header.Append(self.DriveIcon())
+        const titles = sit.NewBox(sit.Orientation.Vertical, 2)
+        titles.SetValign(sit.Align.Center)
+        titles.SetHexpand(true)
+        self.SetDriveTitle(sit.NewLabel(""))
+        self.DriveTitle().SetXalign(0)
+        self.DriveTitle().AddCssClass("title-2")
+        self.DriveTitle().SetEllipsize(sit.EllipsizeMode.End)
+        self.SetDriveSubtitle(sit.NewLabel(""))
+        self.DriveSubtitle().SetXalign(0)
+        self.DriveSubtitle().AddCssClass("dim-label")
+        titles.Append(self.DriveTitle())
+        titles.Append(self.DriveSubtitle())
+        header.Append(titles)
+        self.Page().Append(header)
+        self.SetDriveInfo(self.InfoGrid())
+        self.Page().Append(self.DriveInfo())
+        self.SetJobsBox(sit.NewBox(sit.Orientation.Vertical, 8))
+        self.Page().Append(self.JobsBox())
+        self.SetVolumesTitle(sit.NewLabel(i18n.TrIn("singularity-disks", "Volumes")))
+        self.VolumesTitle().SetXalign(0)
+        self.VolumesTitle().AddCssClass("heading")
+        self.Page().Append(self.VolumesTitle())
+        self.SetBarSlot(sit.NewBox(sit.Orientation.Vertical, 0))
+        self.Page().Append(self.BarSlot())
+        self.SetVolumeActions(sit.NewBox(sit.Orientation.Horizontal, 6))
+        self.VolumeActions().AddCssClass("disks-volume-actions")
+        self.Page().Append(self.VolumeActions())
+        self.SetVolumeInfo(self.InfoGrid())
+        self.Page().Append(self.VolumeInfo())
+        const scroll = sit.NewScrolledWindow()
+        const policy = scroll.GetPolicy()
+        scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+        scroll.SetVexpand(true)
+        const clamp = sit.NewBox(sit.Orientation.Vertical, 0)
+        clamp.Append(self.Page())
+        scroll.SetChild(clamp)
+        return scroll.AsWidget()
+    }
+
+    fn InfoGrid(self) sit.Grid {
+        const grid = sit.NewGrid()
+        grid.AddCssClass("disks-info")
+        grid.SetColumnSpacing(18)
+        grid.SetRowSpacing(6)
+        return grid
+    }
+
+    fn Clear(self, container sit.WidgetRef) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = container.GetFirstChild()
+            if !(!child.IsNone()) break
+            if cells.Or(sinty.WidgetData(values.Must(child), "disks-key"), "") == "1" {
+                self.KeyGroup().RemoveWidget(values.Must(child))
+            }
+            if !container.AsGrid().IsNone() {
+                values.Must(container.AsGrid()).Remove(values.Must(child))
+            } else {
+                if !container.AsBox().IsNone() {
+                    values.Must(container.AsBox()).Remove(values.Must(child))
+                } else {
+                    break
+                }
+            }
+        }
+    }
+
+    fn InfoRow(self, grid sit.Grid, row i32, key String, valueValue String, extra Option<sit.WidgetRef>) i32 {
+        if valueValue == "" && extra.IsNone() return row
+        const k = sit.NewLabel(key)
+        k.SetXalign(1)
+        k.SetYalign(0)
+        k.AddCssClass("dim-label")
+        if !extra.IsNone() {
+            k.SetValign(sit.Align.Center)
+        }
+        self.KeyGroup().AddWidget(k)
+        sinty.SetWidgetData(k, "disks-key", "1" if true else "")
+        grid.Attach(k, 0, row, 1, 1)
+        if !extra.IsNone() {
+            const box = sit.NewBox(sit.Orientation.Horizontal, 8)
+            if valueValue != "" {
+                const v = self.ValueLabel(valueValue)
+                v.SetHexpand(false)
+                box.Append(v)
+            }
+            box.Append(values.Must(extra))
+            grid.Attach(box, 1, row, 1, 1)
+        } else {
+            grid.Attach(self.ValueLabel(valueValue), 1, row, 1, 1)
+        }
+        return row + 1
+    }
+
+    fn ValueLabel(self, valueValue String) sit.Label {
+        const v = sit.NewLabel(valueValue)
+        v.SetXalign(0)
+        v.SetHexpand(true)
+        v.SetSelectable(true)
+        v.SetWrap(true)
+        v.SetWrapMode(sit.WrapMode.WordChar)
+        return v
+    }
+
+    fn Refresh(self) void {
+        if self.Client().IsNull() return
+        self.RefreshSidebar()
+        const target = self.Client().Lookup(self.SelectedPath())
+        if target.IsNull() {
+            const drives = self.Client().Drives()
+            if drives.Size() > 0 {
+                self.Select(drives.At(0).Path())
+            } else {
+                const loops = self.Client().LoopDevices()
+                if loops.Size() > 0 {
+                    self.Select(loops.At(0).Path())
+                } else {
+                    self.ShowEmpty()
+                }
+            }
+            return
+        }
+        const signature = self.PageState(target)
+        if signature != self.PageSignature() {
+            self.SetPageSignature(strings.Copy(signature))
+            self.ShowTarget(target)
+        }
+        self.RefreshJobs(target)
+        self.SyncActions()
+    }
+
+    fn ShowEmpty(self) void {
+        self.SetSelectedPath(.None)
+        self.Stack().SetVisibleChildName("welcome")
+        self.DriveMenuButton().SetVisible(false)
+        self.SyncActions()
+    }
+
+    fn DriveName(self, drive disks.UObject) String {
+        const vendor = cells.Strip(drive.Str(IfaceDrive(), "Vendor"))
+        const model = cells.Strip(drive.Str(IfaceDrive(), "Model"))
+        var name = strings.Copy(model)
+        if vendor != "" && !strings.StartsWith(model, vendor) {
+            name = vendor + " " + model
+        }
+        if cells.Strip(name) == "" {
+            name = i18n.TrIn("singularity-disks", "Drive")
+        }
+        return cells.Strip(name)
+    }
+
+    fn DriveIconName(self, drive disks.UObject) String {
+        return self.DriveIconBase(drive) + "-symbolic"
+    }
+
+    fn DriveIconBase(self, drive disks.UObject) String {
+        if drive.Flag(IfaceDrive(), "Optical") || strings.StartsWith(drive.Str(IfaceDrive(), "Media"), "optical") return "media-optical"
+        const media = drive.Str(IfaceDrive(), "Media")
+        if strings.StartsWith(media, "flash") return "media-flash"
+        if drive.Flag(IfaceDrive(), "Removable") || drive.Str(IfaceDrive(), "ConnectionBus") == "usb" return "drive-removable-media"
+        return "drive-harddisk"
+    }
+
+    fn DriveHeaderIcon(self, drive disks.UObject) String {
+        const baseName = self.DriveIconBase(drive)
+        if baseName == "drive-harddisk" && !drive.Prop(IfaceDrive(), "RotationRate").IsNull() && drive.I64(IfaceDrive(), "RotationRate") == 0 return "drive-harddisk-solidstate"
+        if baseName == "drive-removable-media" && drive.Str(IfaceDrive(), "ConnectionBus") == "usb" && !drive.Flag(IfaceDrive(), "MediaRemovable") return "drive-harddisk-usb"
+        return baseName
+    }
+
+    fn DriveLabel(self, drive disks.UObject) String {
+        var size = drive.U64(IfaceDrive(), "Size")
+        if size == 0 && !self.Client().IsNull() {
+            const block = self.Client().BlockForDrive(drive)
+            if !block.IsNull() {
+                size = block.U64(IfaceBlock(), "Size")
+            }
+        }
+        var kind Option<String> = .None
+        if drive.Flag(IfaceDrive(), "Optical") {
+            kind = .Some(i18n.TrIn("singularity-disks", "Optical Drive"))
+        } else {
+            if drive.Has(IfaceNvme()) {
+                kind = .Some(i18n.TrIn("singularity-disks", "NVMe Drive"))
+            } else {
+                if drive.I64(IfaceDrive(), "RotationRate") == 0 {
+                    kind = .Some(i18n.TrIn("singularity-disks", "Solid-State Drive"))
+                } else {
+                    if drive.Flag(IfaceDrive(), "Removable") {
+                        kind = .Some(i18n.TrIn("singularity-disks", "Removable Drive"))
+                    } else {
+                        kind = .Some(i18n.TrIn("singularity-disks", "Hard Disk"))
+                    }
+                }
+            }
+        }
+        if drive.Flag(IfaceDrive(), "MediaRemovable") && !drive.Flag(IfaceDrive(), "MediaAvailable") return i18n.Fill1(i18n.TrIn("singularity-disks", "%s, no media"), cells.OrEmpty(kind))
+        return cells.OrEmpty(.Some(FormatSize(size) + " " + cells.OrEmpty(kind)) if size > 0 else cells.CopyOption(kind))
+    }
+
+    fn RefreshSidebar(self) void {
+        const drives = self.Client().Drives()
+        const loops = self.Client().LoopDevices()
+        const sig = cells.NewWriter()
+        for d in drives.Items() {
+            sig.Append(d.Path() + "|" + self.DriveLabel(d) + "|" + self.DriveName(d) + ";")
+        }
+        for l in loops.Items() {
+            sig.Append(l.Path() + "|" + self.LoopFile(l) + ";")
+        }
+        if sig.Text() == self.SidebarSignature() {
+            self.SyncActive()
+            return
+        }
+        self.SetSidebarSignature(sig.Text())
+        self.Rows().Clear()
+        self.Clear(self.Sidebar().Content.AsWidget())
+        if drives.Size() > 0 {
+            self.Sidebar().Content.Append(sinty.NewSidebarSectionLabel(i18n.TrIn("singularity-disks", "Drives")))
+        }
+        for d2 in drives.Items() {
+            self.AddRow(d2.Path(), self.DriveIconName(d2), self.DriveName(d2), self.DriveLabel(d2))
+        }
+        if loops.Size() > 0 {
+            self.Sidebar().Content.Append(sinty.NewSidebarSectionLabel(i18n.TrIn("singularity-disks", "Disk Images")))
+        }
+        for l2 in loops.Items() {
+            const file = self.LoopFile(l2)
+            self.AddRow(l2.Path(), "media-optical-symbolic", values.BaseName(file) if file != "" else l2.Device(), FormatSize(l2.U64(IfaceBlock(), "Size")))
+        }
+        self.SyncActive()
+    }
+
+    fn AddRow(self, path String, icon String, name String, detail String) void {
+        const row = sinty.NewSidebarRow(icon, name)
+        row.Button.SetTooltipText(name + "\n" + detail)
+        const owner = self.Clone()
+        const path2 = strings.Copy(path)
+        discard row.Button.OnClicked(fn() void capture($owner, $path2) {
+            owner.Select(path2)
+        })
+        self.Rows().Set(strings.Copy(path), row)
+        self.Sidebar().Content.Append(row.Button)
+    }
+
+    fn SyncActive(self) void {
+        const table = self.Rows()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            entry.SetActive(cells.IsText(self.SelectedPath(), key))
+        }
+    }
+
+    fn LoopFile(self, loop disks.UObject) String {
+        const v = loop.Prop(IfaceLoop(), "BackingFile")
+        return disks.UObjectBytestring(v) if !v.IsNull() else ""
+    }
+
+    fn Select(self, path String) void {
+        if !cells.IsText(self.SelectedPath(), path) {
+            self.SetSelectedPath(.Some(strings.Copy(path)))
+            self.SetVolumePath(.None)
+            self.SetPageSignature("")
+        }
+        self.SyncActive()
+        self.Refresh()
+    }
+
+    fn SaveMigration(self) appcore.Variant {
+        const d = appcore.NewVariantDict(appcore.NoVariant())
+        d.InsertValue("drive", appcore.VariantString(cells.Or(self.SelectedPath(), "")))
+        d.InsertValue("volume", appcore.VariantString(cells.Or(self.VolumePath(), "")))
+        return d.End()
+    }
+
+    fn RestoreMigration(self, data appcore.Variant) void {
+        const d = appcore.NewVariantDict(data)
+        const found = d.LookupValue("drive", "s")
+        const drive = (found.Clone() if !found.IsNull() else appcore.VariantString("")).GetString()
+        const found2 = d.LookupValue("volume", "s")
+        const volume = (found2.Clone() if !found2.IsNull() else appcore.VariantString("")).GetString()
+        self.SetSelectedPath(.Some(strings.Copy(drive)) if drive != "" else .None)
+        self.SetVolumePath(.Some(strings.Copy(volume)) if volume != "" else .None)
+        self.SetPageSignature("")
+        self.SyncActive()
+        self.Refresh()
+    }
+
+    fn DiskBlock(self, target disks.UObject) disks.UObject {
+        return self.Client().BlockForDrive(target) if target.Has(IfaceDrive()) else target.Clone()
+    }
+
+    fn PageState(self, target disks.UObject) String {
+        const sb = cells.NewWriterWith(target.Path())
+        const disk = self.DiskBlock(target)
+        if target.Has(IfaceDrive()) {
+            for p in cells.TextsOf(["MediaAvailable", "Size", "Model"]).Items() {
+                const v = target.Prop(IfaceDrive(), p)
+                sb.Append(v.Print(false) if !v.IsNull() else "-")
+            }
+            if target.Has(IfaceAta()) {
+                sb.Append("F" if target.Flag(IfaceAta(), "SmartFailing") else "f")
+                sb.Append(format.I64(target.I64(IfaceAta(), "SmartNumBadSectors")))
+            }
+        }
+        if disk.IsNull() return sb.Text()
+        sb.Append(disk.Path())
+        sb.Append(disk.Str(IfaceTable(), "Type") if disk.Has(IfaceTable()) else "-")
+        for seg in diskLayout(self.Client(), disk).Items() {
+            sb.Append("|" + format.U64(seg.Offset()) + ":" + format.U64(seg.Size()))
+            if seg.Block().IsNull() continue
+            self.AppendBlock(sb, seg.Block())
+            if seg.Block().Has(IfaceEncrypted()) {
+                const clearObj = self.Client().Cleartext(seg.Block())
+                if !clearObj.IsNull() {
+                    self.AppendBlock(sb, clearObj)
+                }
+            }
+        }
+        return sb.Text()
+    }
+
+    fn AppendBlock(self, sb cells.Writer, b disks.UObject) void {
+        sb.Append(b.Path())
+        for p in cells.TextsOf(["IdType", "IdLabel", "IdUUID", "Configuration", "ReadOnly"]).Items() {
+            const v = b.Prop(IfaceBlock(), p)
+            sb.Append(v.Print(false) if !v.IsNull() else "-")
+        }
+        sb.Append(cells.Join(",", b.MountPoints()))
+        if b.Has(IfacePartition()) {
+            for p2 in cells.TextsOf(["Type", "Name", "Flags", "Size"]).Items() {
+                const v = b.Prop(IfacePartition(), p2)
+                sb.Append(v.Print(false) if !v.IsNull() else "-")
+            }
+        }
+        if b.Has(IfaceSwap()) {
+            sb.Append("S" if b.Flag(IfaceSwap(), "Active") else "s")
+        }
+        if b.Has(IfaceLoop()) {
+            sb.Append("A" if b.Flag(IfaceLoop(), "Autoclear") else "a")
+        }
+    }
+
+    fn ShowTarget(self, target disks.UObject) void {
+        self.Stack().SetVisibleChildName("page")
+        self.DriveMenuButton().SetVisible(true)
+        self.Clear(self.DriveInfo().AsWidget())
+        const disk = self.DiskBlock(target)
+        var row = 0
+        if target.Has(IfaceDrive()) {
+            self.DriveIcon().SetFromIconName(self.DriveHeaderIcon(target))
+            self.DriveTitle().SetLabel(self.DriveName(target))
+            self.DriveSubtitle().SetLabel(self.DriveLabel(target) + ", " + disk.Device() if !disk.IsNull() else self.DriveLabel(target))
+            row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Model"), cells.Strip(self.DriveName(target) + " " + target.Str(IfaceDrive(), "Revision")), .None)
+            row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Serial Number"), target.Str(IfaceDrive(), "Serial"), .None)
+            var size = target.U64(IfaceDrive(), "Size")
+            if size == 0 && !disk.IsNull() {
+                size = disk.U64(IfaceBlock(), "Size")
+            }
+            if size > 0 {
+                row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Size"), FormatSizeLong(size), .None)
+            }
+            const bus = target.Str(IfaceDrive(), "ConnectionBus")
+            if bus != "" {
+                row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Connection"), values.Up(bus), .None)
+            }
+            const rpm = target.I64(IfaceDrive(), "RotationRate")
+            if rpm > 0 {
+                row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Rotation"), i18n.Fill1(i18n.TrIn("singularity-disks", "%lld RPM"), format.I64(rpm)), .None)
+            }
+            const health = self.HealthSummary(target)
+            if health != "" {
+                const details = sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Details"))
+                details.AddCssClass("flat")
+                const owner = self.Clone()
+                const target2 = target.Clone()
+                discard details.OnClicked(fn() void capture($owner, $target2) {
+                    NewSmartDialog(owner.App(), owner.Client(), target2).base().OpenDialog()
+                })
+                row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Health"), health, .Some(details.AsWidget()))
+            }
+        } else {
+            self.DriveIcon().SetFromIconName("media-optical")
+            const file = self.LoopFile(target)
+            self.DriveTitle().SetLabel(values.BaseName(file) if file != "" else target.Device())
+            self.DriveSubtitle().SetLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "%s Disk Image, %s"), FormatSize(target.U64(IfaceBlock(), "Size")), target.Device()))
+            row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Image File"), file, .None)
+            row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Size"), FormatSizeLong(target.U64(IfaceBlock(), "Size")), .None)
+            const autoclear = sit.NewSwitch()
+            autoclear.SetActive(target.Flag(IfaceLoop(), "Autoclear"))
+            autoclear.SetValign(sit.Align.Center)
+            const target3 = target.Clone()
+            const owner2 = self.Clone()
+            discard autoclear.OnNotify("active", fn() void capture(autoclear, $target3, $owner2) {
+                if autoclear.GetActive() == target3.Flag(IfaceLoop(), "Autoclear") return
+                const owner = owner2.Clone()
+                const target2 = target3.Clone()
+                fibers.Start(fn() void capture($owner, $target2, autoclear) {
+                    owner.RunCall(target2, IfaceLoop(), "SetAutoclear", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantBoolean(autoclear.GetActive()), disks.EmptyOptions()])))
+                })
+            })
+            row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Detach When Unused"), "", .Some(autoclear.AsWidget()))
+            if target.Flag(IfaceBlock(), "ReadOnly") {
+                row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Access"), i18n.TrIn("singularity-disks", "Read-Only"), .None)
+            }
+        }
+        if !disk.IsNull() {
+            const scheme = self.PartitioningName(disk.Str(IfaceTable(), "Type")) if disk.Has(IfaceTable()) else i18n.TrIn("singularity-disks", "None")
+            row = self.InfoRow(self.DriveInfo(), row, i18n.TrIn("singularity-disks", "Partitioning"), scheme, .None)
+        }
+        const hasMedia = !disk.IsNull() && disk.U64(IfaceBlock(), "Size") > 0
+        self.VolumesTitle().SetVisible(hasMedia)
+        self.BarSlot().SetVisible(hasMedia)
+        self.VolumeActions().SetVisible(hasMedia)
+        self.VolumeInfo().SetVisible(hasMedia)
+        if !hasMedia return
+        self.VolumeBar().ApplySegments(diskLayout(self.Client(), disk), self.VolumePath())
+    }
+
+    fn PartitioningName(self, typeValue String) String {
+        if typeValue == "gpt" return i18n.TrIn("singularity-disks", "GUID Partition Table (GPT)")
+        if typeValue == "dos" return i18n.TrIn("singularity-disks", "Master Boot Record (MBR)")
+        return strings.Copy(typeValue)
+    }
+
+    fn HealthSummary(self, drive disks.UObject) String {
+        if drive.Has(IfaceNvme()) {
+            const w = drive.Prop(IfaceNvme(), "SmartCriticalWarning")
+            const temp = FormatTemperature(values.RealOfU64(drive.U64(IfaceNvme(), "SmartTemperature")))
+            const stateValue = i18n.TrIn("singularity-disks", "Problem reported") if !w.IsNull() && w.GetStrv().Size() > 0 else i18n.TrIn("singularity-disks", "Healthy")
+            return stateValue + ", " + temp if temp != "" else strings.Copy(stateValue)
+        }
+        if !drive.Has(IfaceAta()) || !drive.Flag(IfaceAta(), "SmartSupported") return ""
+        if !drive.Flag(IfaceAta(), "SmartEnabled") return i18n.TrIn("singularity-disks", "Monitoring off")
+        var stateValue Option<String> = .None
+        if drive.Flag(IfaceAta(), "SmartFailing") {
+            stateValue = .Some(i18n.TrIn("singularity-disks", "Likely to fail soon"))
+        } else {
+            if drive.I64(IfaceAta(), "SmartNumAttributesFailing") > 0 {
+                stateValue = .Some(i18n.TrIn("singularity-disks", "Signs of wear"))
+            } else {
+                if drive.I64(IfaceAta(), "SmartNumBadSectors") > 0 {
+                    stateValue = .Some(i18n.TrIn("singularity-disks", "Healthy, with bad sectors"))
+                } else {
+                    stateValue = .Some(i18n.TrIn("singularity-disks", "Healthy"))
+                }
+            }
+        }
+        const temp = FormatTemperature(drive.Dbl(IfaceAta(), "SmartTemperature"))
+        return cells.OrEmpty(.Some(cells.OrEmpty(stateValue) + ", " + temp) if temp != "" else cells.CopyOption(stateValue))
+    }
+
+    fn OnVolume(self, segment Segment, inner disks.UObject) void {
+        self.SetCurrentSegment(segment.Clone())
+        self.SetCurrentInner(inner.Clone())
+        self.SyncActions()
+        self.SetVolumePath(.Some(inner.Path()) if !inner.IsNull() else (.Some(segment.Block().Path()) if !segment.Block().IsNull() else .None))
+        self.Clear(self.VolumeInfo().AsWidget())
+        self.Clear(self.VolumeActions().AsWidget())
+        const target = self.Client().Lookup(self.SelectedPath())
+        if target.IsNull() return
+        const disk = self.DiskBlock(target)
+        if segment.Free() {
+            var r = 0
+            r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Size"), FormatSizeLong(segment.Size()), .None)
+            r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Contents"), i18n.TrIn("singularity-disks", "Unallocated Space"), .None)
+            if !disk.IsNull() && disk.Has(IfaceTable()) {
+                const owner = self.Clone()
+                const disk2 = disk.Clone()
+                const segment2 = segment.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Create Partition"), "list-add-symbolic", NewAction(fn() void capture($owner, $disk2, $segment2) {
+                    NewCreatePartitionDialog(owner.App(), owner.Client(), disk2, segment2).base.base().OpenDialog()
+                }), true)
+            }
+            return
+        }
+        const found = inner.Clone()
+        const block = found.Clone() if !found.IsNull() else segment.Block()
+        var r = 0
+        const label = block.Str(IfaceBlock(), "IdLabel")
+        r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Name"), label, .None)
+        if block.Has(IfacePartition()) && inner.IsNull() {
+            const name = block.Str(IfacePartition(), "Name")
+            if name != "" {
+                r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Partition Name"), name, .None)
+            }
+        }
+        const volumeSize u64 = block.U64(IfacePartition(), "Size") if inner.IsNull() && block.Has(IfacePartition()) else block.U64(IfaceBlock(), "Size")
+        r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Size"), FormatSizeLong(volumeSize), .None)
+        r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Contents"), self.Contents(block), .None)
+        r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Device"), block.Device(), .None)
+        r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "UUID"), block.Str(IfaceBlock(), "IdUUID"), .None)
+        if segment.Block().Has(IfacePartition()) {
+            const table = self.Client().Lookup(.Some(segment.Block().Str(IfacePartition(), "Table")))
+            const typeValue = segment.Block().Str(IfacePartition(), "Type")
+            const dos = !table.IsNull() && table.Str(IfaceTable(), "Type") == "dos"
+            const typeName = FormatDosTypeName(typeValue) if dos else FormatGptTypeName(typeValue)
+            r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Partition Type"), typeName + ", " + i18n.Fill1(i18n.TrIn("singularity-disks", "partition %u"), format.U32(values.UintOfU64(segment.Block().U64(IfacePartition(), "Number")))), .None)
+        }
+        if block.Has(IfaceFilesystem()) {
+            const points = block.MountPoints()
+            if points.Size() > 0 {
+                const open = sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Open"))
+                open.AddCssClass("flat")
+                const mount = points.At(0)
+                const mount2 = strings.Copy(mount)
+                const owner2 = self.Clone()
+                discard open.OnClicked(fn() void capture($mount2, $owner2) {
+                    const launcher = sit.NewFileLauncher(.Some(platform.FileForPath(mount2)))
+                    const owner = owner2.Clone()
+                    fibers.Start(fn() void capture(launcher, $owner) {
+                        discard launcher.Launch(.Some(owner.Clone()), .None)
+                    })
+                })
+                r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Mounted At"), cells.Join(", ", points), .Some(open.AsWidget()))
+                const usage = self.UsageFor(mount)
+                if usage != "" {
+                    r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Space"), usage, .None)
+                }
+            } else {
+                r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Mounted At"), i18n.TrIn("singularity-disks", "Not mounted"), .None)
+            }
+        }
+        if block.Has(IfaceSwap()) {
+            r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "State"), i18n.TrIn("singularity-disks", "In use") if block.Flag(IfaceSwap(), "Active") else i18n.TrIn("singularity-disks", "Not in use"), .None)
+        }
+        if segment.Block().Has(IfaceEncrypted()) {
+            r = self.InfoRow(self.VolumeInfo(), r, i18n.TrIn("singularity-disks", "Encryption"), i18n.TrIn("singularity-disks", "Unlocked") if !self.Client().Cleartext(segment.Block()).IsNull() else i18n.TrIn("singularity-disks", "Locked"), .None)
+        }
+        self.BuildActions(disk, segment, inner)
+    }
+
+    fn UsageFor(self, mount String) String {
+        var failure Option<values.Fault> = .None
+        while true {
+            const info = gio.QueryFilesystemInfo(mount) else { return "" }
+            const size = info.Size
+            const free = info.Free
+            if size == 0 return ""
+            return i18n.Fill3(i18n.TrIn("singularity-disks", "%s free of %s (%d%% used)"), FormatSize(free), FormatSize(size), format.I32(values.IntOfF64(numeric.Round(100.0 * values.RealOfU64(values.SubU64(size, free)) / values.RealOfU64(size)))))
+        }
+        match failure {
+            Some(e): {
+                return ""
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn Contents(self, block disks.UObject) String {
+        const typeValue = block.Str(IfaceBlock(), "IdType")
+        const usage = block.Str(IfaceBlock(), "IdUsage")
+        if block.Has(IfacePartition()) && block.Flag(IfacePartition(), "IsContainer") return i18n.TrIn("singularity-disks", "Extended Partition")
+        if typeValue == "" && usage == "" return i18n.TrIn("singularity-disks", "Unknown")
+        const name = FormatFilesystemName(typeValue, block.Str(IfaceBlock(), "IdVersion"))
+        if block.Has(IfaceFilesystem()) {
+            return i18n.Fill1(i18n.TrIn("singularity-disks", "%s, mounted"), name) if block.MountPoints().Size() > 0 else i18n.Fill1(i18n.TrIn("singularity-disks", "%s, not mounted"), name)
+        }
+        return name
+    }
+
+    fn Action(self, tooltip String, icon String, callback Action, labelled bool) sit.Button {
+        var button Option<sit.Button> = .None
+        if labelled {
+            button = .Some(sit.NewButton())
+            const content = sit.NewBox(sit.Orientation.Horizontal, 6)
+            content.Append(sit.NewImageFromIconName(icon))
+            content.Append(sit.NewLabel(tooltip))
+            values.Must(button).SetChild(content)
+        } else {
+            button = .Some(sit.NewButtonFromIconName(icon))
+            values.Must(button).SetTooltipText(tooltip)
+        }
+        const callback2 = callback.Clone()
+        discard values.Must(button).OnClicked(fn() void capture($callback2) {
+            callback2.Call()
+        })
+        self.VolumeActions().Append(values.Must(button))
+        return values.Must(button)
+    }
+
+    fn BuildActions(self, disk disks.UObject, segment Segment, inner disks.UObject) void {
+        const part = segment.Block()
+        const found = inner.Clone()
+        const block = found.Clone() if !found.IsNull() else part.Clone()
+        if block.Has(IfaceFilesystem()) {
+            if block.MountPoints().Size() > 0 {
+                const block3 = block.Clone()
+                const owner2 = self.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Unmount"), "media-playback-stop-symbolic", NewAction(fn() void capture($block3, $owner2) {
+                    const owner = owner2.Clone()
+                    const block2 = block3.Clone()
+                    fibers.Start(fn() void capture($owner, $block2) {
+                        owner.RunCall(block2, IfaceFilesystem(), "Unmount", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                    })
+                }), true)
+            } else {
+                const block3 = block.Clone()
+                const owner2 = self.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Mount"), "media-playback-start-symbolic", NewAction(fn() void capture($block3, $owner2) {
+                    const owner = owner2.Clone()
+                    const block2 = block3.Clone()
+                    fibers.Start(fn() void capture($owner, $block2) {
+                        owner.Mount(block2)
+                    })
+                }), true)
+            }
+        }
+        if block.Has(IfaceSwap()) {
+            if block.Flag(IfaceSwap(), "Active") {
+                const block3 = block.Clone()
+                const owner2 = self.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Stop Using Swap"), "media-playback-stop-symbolic", NewAction(fn() void capture($block3, $owner2) {
+                    const owner = owner2.Clone()
+                    const block2 = block3.Clone()
+                    fibers.Start(fn() void capture($owner, $block2) {
+                        owner.RunCall(block2, IfaceSwap(), "Stop", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                    })
+                }), true)
+            } else {
+                const block3 = block.Clone()
+                const owner2 = self.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Use as Swap"), "media-playback-start-symbolic", NewAction(fn() void capture($block3, $owner2) {
+                    const owner = owner2.Clone()
+                    const block2 = block3.Clone()
+                    fibers.Start(fn() void capture($owner, $block2) {
+                        owner.RunCall(block2, IfaceSwap(), "Start", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                    })
+                }), true)
+            }
+        }
+        if part.Has(IfaceEncrypted()) {
+            const clearObj = self.Client().Cleartext(part)
+            if !clearObj.IsNull() {
+                const part3 = part.Clone()
+                const clearObj3 = clearObj.Clone()
+                const owner2 = self.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Lock"), "changes-prevent-symbolic", NewAction(fn() void capture($part3, $clearObj3, $owner2) {
+                    const owner = owner2.Clone()
+                    const part2 = part3.Clone()
+                    const clearObj2 = clearObj3.Clone()
+                    fibers.Start(fn() void capture($owner, $part2, $clearObj2) {
+                        owner.LockVolume(part2, clearObj2)
+                    })
+                }), true)
+            } else {
+                const owner = self.Clone()
+                const part2 = part.Clone()
+                discard self.Action(i18n.TrIn("singularity-disks", "Unlock"), "changes-allow-symbolic", NewAction(fn() void capture($owner, $part2) {
+                    NewUnlockDialog(owner.App(), part2).base.base().OpenDialog()
+                }), true)
+            }
+        }
+        if part.Has(IfacePartition()) && inner.IsNull() {
+            const owner = self.Clone()
+            const part2 = part.Clone()
+            const remove = self.Action(i18n.TrIn("singularity-disks", "Delete Partition"), "user-trash-symbolic", NewAction(fn() void capture($owner, $part2) {
+                owner.ConfirmDelete(part2)
+            }), false)
+            const inUse = block.MountPoints().Size() > 0 || block.Has(IfaceSwap()) && block.Flag(IfaceSwap(), "Active") || part.Has(IfaceEncrypted()) && !self.Client().Cleartext(part).IsNull()
+            if inUse {
+                remove.SetSensitive(false)
+                remove.SetTooltipText(i18n.TrIn("singularity-disks", "Unmount or lock the volume before deleting it"))
+            }
+        }
+        const more = self.Action(i18n.TrIn("singularity-disks", "More Actions"), "view-more-symbolic", NewAction(fn() void {
+
+        }), false)
+        const owner = self.Clone()
+        const disk2 = disk.Clone()
+        const segment2 = segment.Clone()
+        const inner2 = inner.Clone()
+        discard more.OnClicked(fn() void capture($owner, more, $disk2, $segment2, $inner2) {
+            owner.ShowVolumeMenu(more.AsWidget(), disk2, segment2, inner2)
+        })
+    }
+
+    fn ShowVolumeMenu(self, anchor sit.WidgetRef, disk disks.UObject, segment Segment, inner disks.UObject) void {
+        const part = segment.Block()
+        const found = inner.Clone()
+        const block = found.Clone() if !found.IsNull() else part.Clone()
+        const menu = sinty.NewContextMenu(anchor)
+        const unlocked = inner.IsNull() && part.Has(IfaceEncrypted()) && !self.Client().Cleartext(part).IsNull()
+        const busy = unlocked || block.MountPoints().Size() > 0 || block.Has(IfaceSwap()) && block.Flag(IfaceSwap(), "Active")
+        if !busy && !(part.Has(IfacePartition()) && part.Flag(IfacePartition(), "IsContainer")) {
+            const owner = self.Clone()
+            const block2 = block.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Format"), "edit-clear-all-symbolic", fn() void capture($owner, $block2) {
+                NewFormatVolumeDialog(owner.App(), owner.Client(), block2).base.base().OpenDialog()
+            })
+        }
+        if part.Has(IfacePartition()) && inner.IsNull() {
+            const table = self.Client().Lookup(.Some(part.Str(IfacePartition(), "Table")))
+            if !table.IsNull() {
+                const owner = self.Clone()
+                const table2 = table.Clone()
+                const part2 = part.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Edit Partition"), "document-edit-symbolic", fn() void capture($owner, $table2, $part2) {
+                    NewEditPartitionDialog(owner.App(), table2, part2).base.base().OpenDialog()
+                })
+            }
+            if !part.Flag(IfacePartition(), "IsContainer") && !unlocked {
+                const max = self.ResizeLimit(disk, segment)
+                const owner = self.Clone()
+                const part2 = part.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Resize"), "view-fullscreen-symbolic", fn() void capture($owner, $part2, max) {
+                    NewResizeDialog(owner.App(), owner.Client(), part2, max).base.base().OpenDialog()
+                })
+            }
+        }
+        if block.Has(IfaceFilesystem()) {
+            const owner = self.Clone()
+            const block2 = block.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Rename"), "document-edit-symbolic", fn() void capture($owner, $block2) {
+                NewLabelDialog(owner.App(), block2).base.base().OpenDialog()
+            })
+            const owner2 = self.Clone()
+            const block3 = block.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Mount Options"), "emblem-system-symbolic", fn() void capture($owner2, $block3) {
+                NewMountOptionsDialog(owner2.App(), block3).base.base().OpenDialog()
+            })
+            if !busy {
+                const block5 = block.Clone()
+                const owner4 = self.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Check Filesystem"), "object-select-symbolic", fn() void capture($block5, $owner4) {
+                    const owner3 = owner4.Clone()
+                    const block4 = block5.Clone()
+                    fibers.Start(fn() void capture($owner3, $block4) {
+                        owner3.CheckFilesystem(block4, false)
+                    })
+                })
+                const block7 = block.Clone()
+                const owner6 = self.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Repair Filesystem"), "applications-engineering-symbolic", fn() void capture($block7, $owner6) {
+                    const owner5 = owner6.Clone()
+                    const block6 = block7.Clone()
+                    fibers.Start(fn() void capture($owner5, $block6) {
+                        owner5.CheckFilesystem(block6, true)
+                    })
+                })
+            }
+            const typeValue = block.Str(IfaceBlock(), "IdType")
+            if block.MountPoints().Size() > 0 && (typeValue == "ext2" || typeValue == "ext3" || typeValue == "ext4" || typeValue == "btrfs" || typeValue == "xfs") {
+                const owner3 = self.Clone()
+                const block4 = block.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Take Ownership"), "avatar-default-symbolic", fn() void capture($owner3, $block4) {
+                    owner3.TakeOwnership(block4)
+                })
+            }
+        }
+        if part.Has(IfaceEncrypted()) {
+            const owner = self.Clone()
+            const part2 = part.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Change Passphrase"), "dialog-password-symbolic", fn() void capture($owner, $part2) {
+                NewPassphraseDialog(owner.App(), part2).base.base().OpenDialog()
+            })
+        }
+        menu.AddSeparator()
+        const owner = self.Clone()
+        const part2 = part.Clone()
+        menu.AddItem(i18n.TrIn("singularity-disks", "Create Image of Volume"), "document-save-symbolic", fn() void capture($owner, $part2) {
+            NewImageDialog(owner.App(), part2, false).base().OpenDialog()
+        })
+        if !busy {
+            const owner2 = self.Clone()
+            const part3 = part.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Restore Image to Volume"), "document-open-symbolic", fn() void capture($owner2, $part3) {
+                NewImageDialog(owner2.App(), part3, true).base().OpenDialog()
+            })
+        }
+        const owner2 = self.Clone()
+        const part3 = part.Clone()
+        menu.AddItem(i18n.TrIn("singularity-disks", "Benchmark Volume"), "power-profile-performance-symbolic", fn() void capture($owner2, $part3) {
+            NewBenchmarkDialog(owner2.App(), part3).base().OpenDialog()
+        })
+        DisksWindowShowMenu(menu)
+    }
+
+    fn ResizeLimit(self, disk disks.UObject, segment Segment) u64 {
+        var max = segment.Size()
+        if disk.IsNull() return max
+        const layout = diskLayout(self.Client(), disk)
+        for i in range(0, layout.Size(), 1) {
+            if !layout.At(i).Block().Same(segment.Block()) continue
+            if i + 1 < layout.Size() && layout.At(i + 1).Free() && layout.At(i + 1).Logical() == segment.Logical() {
+                max = values.AddU64(max, layout.At(i + 1).Size())
+            }
+            break
+        }
+        return max
+    }
+
+    fn ShowDriveMenu(self) void {
+        const target = self.Client().Lookup(self.SelectedPath())
+        if target.IsNull() return
+        const disk = self.DiskBlock(target)
+        const menu = sinty.NewContextMenu(self.Stack())
+        var bounds = sit.WidgetBounds { X = 0.0 Y = 0.0 Width = 0.0 Height = 0.0 }
+        const found = self.DriveMenuButton().ComputeBounds(self.Stack())
+        match found {
+            Some(place): {
+                bounds = place
+            }
+            None: {}
+        }
+        if !found.IsNone() {
+            const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+            rect.X = values.IntOfF64(bounds.X)
+            rect.Y = values.IntOfF64(bounds.Y)
+            rect.Width = values.IntOfF64(bounds.Width)
+            rect.Height = values.IntOfF64(bounds.Height)
+            menu.Popover.SetPointingTo(.Some(rect))
+        }
+        menu.Popover.SetPosition(sit.PositionType.Bottom)
+        if !disk.IsNull() && disk.U64(IfaceBlock(), "Size") > 0 {
+            const owner = self.Clone()
+            const disk2 = disk.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Format Disk"), "edit-clear-all-symbolic", fn() void capture($owner, $disk2) {
+                NewFormatDiskDialog(owner.App(), disk2).base.base().OpenDialog()
+            })
+            menu.AddSeparator()
+            const owner2 = self.Clone()
+            const disk3 = disk.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Create Disk Image"), "document-save-symbolic", fn() void capture($owner2, $disk3) {
+                NewImageDialog(owner2.App(), disk3, false).base().OpenDialog()
+            })
+            const owner3 = self.Clone()
+            const disk4 = disk.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Restore Disk Image"), "document-open-symbolic", fn() void capture($owner3, $disk4) {
+                NewImageDialog(owner3.App(), disk4, true).base().OpenDialog()
+            })
+            const owner4 = self.Clone()
+            const disk5 = disk.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Benchmark Disk"), "power-profile-performance-symbolic", fn() void capture($owner4, $disk5) {
+                NewBenchmarkDialog(owner4.App(), disk5).base().OpenDialog()
+            })
+        }
+        if target.Has(IfaceDrive()) {
+            if !disk.IsNull() && disk.U64(IfaceBlock(), "Size") > 0 && (target.Has(IfaceAta()) || target.Has(IfaceNvme())) {
+                menu.AddSeparator()
+            }
+            if target.Has(IfaceAta()) || target.Has(IfaceNvme()) {
+                const owner = self.Clone()
+                const target2 = target.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Drive Health"), "object-select-symbolic", fn() void capture($owner, $target2) {
+                    NewSmartDialog(owner.App(), owner.Client(), target2).base().OpenDialog()
+                })
+            }
+            if target.Has(IfaceAta()) {
+                const owner = self.Clone()
+                const target2 = target.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Drive Settings"), "emblem-system-symbolic", fn() void capture($owner, $target2) {
+                    NewDriveSettingsDialog(owner.App(), target2).base.base().OpenDialog()
+                })
+                if target.Flag(IfaceAta(), "PmSupported") && target.Flag(IfaceAta(), "PmEnabled") {
+                    const target4 = target.Clone()
+                    const owner3 = self.Clone()
+                    menu.AddItem(i18n.TrIn("singularity-disks", "Standby Now"), "media-playback-pause-symbolic", fn() void capture($target4, $owner3) {
+                        const owner2 = owner3.Clone()
+                        const target3 = target4.Clone()
+                        fibers.Start(fn() void capture($owner2, $target3) {
+                            owner2.RunCall(target3, IfaceAta(), "PmStandby", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                        })
+                    })
+                    const target6 = target.Clone()
+                    const owner5 = self.Clone()
+                    menu.AddItem(i18n.TrIn("singularity-disks", "Wake Up"), "media-playback-start-symbolic", fn() void capture($target6, $owner5) {
+                        const owner4 = owner5.Clone()
+                        const target5 = target6.Clone()
+                        fibers.Start(fn() void capture($owner4, $target5) {
+                            owner4.RunCall(target5, IfaceAta(), "PmWakeup", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                        })
+                    })
+                }
+            }
+            if target.Flag(IfaceDrive(), "Ejectable") {
+                menu.AddSeparator()
+                const target3 = target.Clone()
+                const disk3 = disk.Clone()
+                const owner2 = self.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Eject"), "media-eject-symbolic", fn() void capture($target3, $disk3, $owner2) {
+                    const owner = owner2.Clone()
+                    const target2 = target3.Clone()
+                    const disk2 = disk3.Clone()
+                    fibers.Start(fn() void capture($owner, $target2, $disk2) {
+                        owner.Eject(target2, disk2, false)
+                    })
+                })
+            }
+            if target.Flag(IfaceDrive(), "CanPowerOff") {
+                if !target.Flag(IfaceDrive(), "Ejectable") {
+                    menu.AddSeparator()
+                }
+                const target3 = target.Clone()
+                const disk3 = disk.Clone()
+                const owner2 = self.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Safely Remove"), "system-shutdown-symbolic", fn() void capture($target3, $disk3, $owner2) {
+                    const owner = owner2.Clone()
+                    const target2 = target3.Clone()
+                    const disk2 = disk3.Clone()
+                    fibers.Start(fn() void capture($owner, $target2, $disk2) {
+                        owner.Eject(target2, disk2, true)
+                    })
+                })
+            }
+        } else {
+            if target.Has(IfaceLoop()) {
+                menu.AddSeparator()
+                const target3 = target.Clone()
+                const owner2 = self.Clone()
+                menu.AddItem(i18n.TrIn("singularity-disks", "Detach Image"), "media-eject-symbolic", fn() void capture($target3, $owner2) {
+                    const owner = owner2.Clone()
+                    const target2 = target3.Clone()
+                    fibers.Start(fn() void capture($owner, $target2) {
+                        owner.Detach(target2)
+                    })
+                })
+            }
+        }
+        DisksWindowShowMenu(menu)
+    }
+
+    fn RefreshJobs(self, target disks.UObject) void {
+        self.Clear(self.JobsBox().AsWidget())
+        const seen = cells.TextSet()
+        const sources = cells.Handles<disks.UObject>()
+        sources.Add(target.Clone())
+        const disk = self.DiskBlock(target)
+        if !disk.IsNull() {
+            sources.Add(disk.Clone())
+            for p in self.Client().Partitions(disk).Items() {
+                sources.Add(p.Clone())
+                const c = self.Client().Cleartext(p)
+                if !c.IsNull() {
+                    sources.Add(c.Clone())
+                }
+            }
+        }
+        for s in sources.Items() {
+            for job in self.Client().JobsFor(s).Items() {
+                if seen.Has(job.Path()) continue
+                discard seen.Add(job.Path())
+                self.JobsBox().Append(self.JobRow(job))
+            }
+        }
+        self.JobsBox().SetVisible(seen.Size() > 0)
+    }
+
+    fn JobRow(self, job disks.UObject) sit.WidgetRef {
+        const box = sit.NewBox(sit.Orientation.Vertical, 4)
+        box.AddCssClass("disks-job")
+        const top = sit.NewBox(sit.Orientation.Horizontal, 8)
+        const title = sit.NewLabel(self.OperationName(job.Str(IfaceJob(), "Operation")))
+        title.SetXalign(0)
+        title.SetHexpand(true)
+        top.Append(title)
+        const detail = sit.NewLabel("")
+        detail.AddCssClass("dim-label")
+        detail.AddCssClass("caption")
+        top.Append(detail)
+        if job.Flag(IfaceJob(), "Cancelable") {
+            const cancel = sit.NewButtonFromIconName("process-stop-symbolic")
+            cancel.SetTooltipText(i18n.TrIn("singularity-disks", "Cancel"))
+            cancel.AddCssClass("flat")
+            const job3 = job.Clone()
+            const owner2 = self.Clone()
+            discard cancel.OnClicked(fn() void capture($job3, $owner2) {
+                const owner = owner2.Clone()
+                const job2 = job3.Clone()
+                fibers.Start(fn() void capture($owner, $job2) {
+                    owner.RunCall(job2, IfaceJob(), "Cancel", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+                })
+            })
+            top.Append(cancel)
+        }
+        box.Append(top)
+        const bar = sit.NewProgressBar()
+        if job.Flag(IfaceJob(), "ProgressValid") {
+            bar.SetFraction(job.Dbl(IfaceJob(), "Progress"))
+            var parts = cells.Texts()
+            const rate = job.U64(IfaceJob(), "Rate")
+            if rate > 0 {
+                parts.Add(FormatRate(values.RealOfU64(rate)))
+            }
+            const end = job.U64(IfaceJob(), "ExpectedEndTime")
+            const now = values.RealMicros()
+            if end > values.UlongOfI64(now) {
+                parts.Add(i18n.Fill1(i18n.TrIn("singularity-disks", "%s left"), FormatDuration(values.LongOfU64(values.SubU64(end, values.UlongOfI64(now)) / 1000000))))
+            }
+            detail.SetLabel(cells.Join(", ", parts))
+        } else {
+            bar.Pulse()
+        }
+        box.Append(bar)
+        return box.AsWidget()
+    }
+
+    fn OperationName(self, op String) String {
+        if op == "format-mkfs" return i18n.TrIn("singularity-disks", "Formatting")
+        if op == "format-erase" return i18n.TrIn("singularity-disks", "Erasing")
+        if op == "partition-create" return i18n.TrIn("singularity-disks", "Creating Partition")
+        if op == "partition-delete" return i18n.TrIn("singularity-disks", "Deleting Partition")
+        if op == "partition-modify" return i18n.TrIn("singularity-disks", "Modifying Partition")
+        if op == "filesystem-mount" return i18n.TrIn("singularity-disks", "Mounting")
+        if op == "filesystem-unmount" return i18n.TrIn("singularity-disks", "Unmounting")
+        if op == "filesystem-check" return i18n.TrIn("singularity-disks", "Checking Filesystem")
+        if op == "filesystem-repair" return i18n.TrIn("singularity-disks", "Repairing Filesystem")
+        if op == "filesystem-resize" || op == "partition-resize" return i18n.TrIn("singularity-disks", "Resizing")
+        if op == "encrypted-unlock" return i18n.TrIn("singularity-disks", "Unlocking")
+        if op == "encrypted-lock" return i18n.TrIn("singularity-disks", "Locking")
+        if op == "encrypted-modify" return i18n.TrIn("singularity-disks", "Changing Passphrase")
+        if op == "ata-smart-selftest" || op == "nvme-selftest" return i18n.TrIn("singularity-disks", "Running Self-Test")
+        if op == "drive-eject" return i18n.TrIn("singularity-disks", "Ejecting")
+        if op == "cleanup" return i18n.TrIn("singularity-disks", "Cleaning Up")
+        return strings.Copy(op)
+    }
+
+    fn ShowError(self, title String, message String) void {
+        NewNoticeDialog(self.App().Native(), title, message).base().OpenDialog()
+    }
+
+    fn RunCall(self, target disks.UObject, iface String, method String, parameters appcore.Variant) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = target.Call(iface, method, parameters, 2147483647) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.TrIn("singularity-disks", "The Operation Failed"), DisksWindowDescribeError(e))
+            }
+            None: {}
+        }
+    }
+
+    fn Mount(self, block disks.UObject) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = block.Call(IfaceFilesystem(), "Mount", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.TrIn("singularity-disks", "Could Not Mount"), DisksWindowDescribeError(e))
+            }
+            None: {}
+        }
+    }
+
+    fn LockVolume(self, part disks.UObject, clearObj disks.UObject) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            if clearObj.Has(IfaceFilesystem()) && clearObj.MountPoints().Size() > 0 {
+                const got = clearObj.Call(IfaceFilesystem(), "Unmount", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+            }
+            if clearObj.Has(IfaceSwap()) && clearObj.Flag(IfaceSwap(), "Active") {
+                const got = clearObj.Call(IfaceSwap(), "Stop", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+            }
+            const got = part.Call(IfaceEncrypted(), "Lock", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.TrIn("singularity-disks", "Could Not Lock"), DisksWindowDescribeError(e))
+            }
+            None: {}
+        }
+    }
+
+    fn ConfirmDelete(self, part disks.UObject) void {
+        const label = part.Str(IfaceBlock(), "IdLabel")
+        const dlg = sinty.NewApplicationConfirmDialog(self.App().Native(), i18n.TrIn("singularity-disks", "Delete Partition?"), "user-trash-symbolic", i18n.Fill2(i18n.TrIn("singularity-disks", "Erases %s (%s)."), (strings.Copy(label) if label != "" else part.Device()), FormatSize(part.U64(IfacePartition(), "Size"))), i18n.TrIn("singularity-disks", "Delete"), sinty.ConfirmActionStyle.Destructive)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
+        const owner2 = self.Clone()
+        const part3 = part.Clone()
+        discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($owner2, $part3) {
+            if r == sinty.ConfirmResponse.Primary {
+                owner2.SetVolumePath(.None)
+                const owner = owner2.Clone()
+                const part2 = part3.Clone()
+                fibers.Start(fn() void capture($owner, $part2) {
+                    const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                    items.Add(appcore.VariantBoolean(true))
+                    owner.RunCall(part2, IfacePartition(), "Delete", appcore.VariantTuple(appcore.VariantsOf([Options(cells.TextsOf(["tear-down"]), items)])))
+                })
+            }
+        })
+        dlg.Present()
+    }
+
+    fn CheckFilesystem(self, block disks.UObject, repair bool) void {
+        if repair {
+            const dlg = sinty.NewApplicationConfirmDialog(self.App().Native(), i18n.TrIn("singularity-disks", "Repair Filesystem?"), "applications-engineering-symbolic", i18n.TrIn("singularity-disks", "Repairing fixes errors but can lose damaged files. Make a backup first if the data is important."), i18n.TrIn("singularity-disks", "Repair"), sinty.ConfirmActionStyle.Destructive)
+            dlg.Dialog.Window.SetTransientFor(self.base().Window)
+            const go = values.NewFlagVar(false)
+            const waiting = fibers.Current()
+            const resume = NewSourceFunc(fn() bool capture($waiting) {
+                waiting.Resume()
+                false
+            })
+            const cb = resume.Clone()
+            const go2 = go.Clone()
+            const cb2 = cb.Clone()
+            discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($go2, $cb2) {
+                go2.Set(r == sinty.ConfirmResponse.Primary)
+                const hook = cb2.Clone()
+                discard sit.AddIdle(200, fn() bool capture($hook) { hook.Call() })
+            })
+            dlg.Present()
+            fibers.Pause()
+            if !go.Get() return
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = block.Call(IfaceFilesystem(), "Repair" if repair else "Check", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), 2147483647) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const reply = got.Clone()
+            const ok = reply.GetChildValue(0).GetBoolean()
+            var title Option<String> = .None
+            var text Option<String> = .None
+            if repair {
+                title = .Some(i18n.TrIn("singularity-disks", "Filesystem Repaired")) if ok else .Some(i18n.TrIn("singularity-disks", "Repair Incomplete"))
+                text = .Some(i18n.TrIn("singularity-disks", "The filesystem was repaired.")) if ok else .Some(i18n.TrIn("singularity-disks", "Some errors could not be fixed."))
+            } else {
+                title = .Some(i18n.TrIn("singularity-disks", "No Problems Found")) if ok else .Some(i18n.TrIn("singularity-disks", "Problems Found"))
+                text = .Some(i18n.TrIn("singularity-disks", "The filesystem is in good shape.")) if ok else .Some(i18n.TrIn("singularity-disks", "The filesystem has errors. Use Repair Filesystem to fix them."))
+            }
+            NewNoticeDialog(self.App().Native(), cells.OrEmpty(title), cells.OrEmpty(text)).base().OpenDialog()
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.TrIn("singularity-disks", "Could Not Repair") if repair else i18n.TrIn("singularity-disks", "Could Not Check"), DisksWindowDescribeError(e))
+            }
+            None: {}
+        }
+    }
+
+    fn TakeOwnership(self, block disks.UObject) void {
+        const dlg = sinty.NewApplicationConfirmDialog(self.App().Native(), i18n.TrIn("singularity-disks", "Take Ownership?"), "avatar-default-symbolic", i18n.TrIn("singularity-disks", "Makes you the owner of every file on this volume."), i18n.TrIn("singularity-disks", "Take Ownership"), sinty.ConfirmActionStyle.Suggested)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
+        const block3 = block.Clone()
+        const owner2 = self.Clone()
+        discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($block3, $owner2) {
+            if r == sinty.ConfirmResponse.Primary {
+                const owner = owner2.Clone()
+                const block2 = block3.Clone()
+                fibers.Start(fn() void capture($owner, $block2) {
+                    const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                    items.Add(appcore.VariantBoolean(true))
+                    owner.RunCall(block2, IfaceFilesystem(), "TakeOwnership", appcore.VariantTuple(appcore.VariantsOf([Options(cells.TextsOf(["recursive"]), items)])))
+                })
+            }
+        })
+        dlg.Present()
+    }
+
+    fn TearDown(self, disk disks.UObject) Result<bool, values.Fault> {
+        if disk.IsNull() return .Ok(true)
+        const blocks = cells.Handles<disks.UObject>()
+        blocks.Add(disk.Clone())
+        for p in self.Client().Partitions(disk).Items() {
+            blocks.Add(p.Clone())
+        }
+        for b in blocks.Items() {
+            if b.Has(IfaceEncrypted()) {
+                const c = self.Client().Cleartext(b)
+                if !c.IsNull() {
+                    if c.Has(IfaceFilesystem()) && c.MountPoints().Size() > 0 {
+                        const got = c.Call(IfaceFilesystem(), "Unmount", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+                    }
+                    const got = b.Call(IfaceEncrypted(), "Lock", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+                }
+            }
+            if b.Has(IfaceFilesystem()) && b.MountPoints().Size() > 0 {
+                const got = b.Call(IfaceFilesystem(), "Unmount", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+            }
+            if b.Has(IfaceSwap()) && b.Flag(IfaceSwap(), "Active") {
+                const got = b.Call(IfaceSwap(), "Stop", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+            }
+        }
+        .Ok(true)
+    }
+
+    fn Eject(self, drive disks.UObject, disk disks.UObject, powerOff bool) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = self.TearDown(disk) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            if powerOff {
+                const got = drive.Call(IfaceDrive(), "PowerOff", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+            } else {
+                const got = drive.Call(IfaceDrive(), "Eject", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.TrIn("singularity-disks", "Can't Remove the Drive") if powerOff else i18n.TrIn("singularity-disks", "Could Not Eject"), DisksWindowDescribeError(e))
+            }
+            None: {}
+        }
+    }
+
+    fn Detach(self, loop disks.UObject) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = self.TearDown(loop) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            const got = loop.Call(IfaceLoop(), "Delete", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            self.SetSelectedPath(.None)
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(i18n.TrIn("singularity-disks", "Could Not Detach"), DisksWindowDescribeError(e))
+            }
+            None: {}
+        }
+    }
+}
+
+fn NoDisksWindow() DisksWindow { DisksWindow { native = .None cell = cells.NullCell<disksWindowData>() } }
+
+fn disksWindowFields() disksWindowData {
+
+    disksWindowData {
+        app = NoDisksApp()
+        client = disks.NoUDisksClient()
+        sidebar = .None
+        stack = .None
+        emptyPage = .None
+        welcomePage = .None
+        page = .None
+        driveIcon = .None
+        driveTitle = .None
+        driveSubtitle = .None
+        driveMenuButton = .None
+        driveInfo = .None
+        jobsBox = .None
+        volumeBar = NoVolumeBar()
+        barSlot = .None
+        volumeActions = .None
+        volumeInfo = .None
+        volumesTitle = .None
+        selectedPath = .None
+        volumePath = .None
+        currentSegment = NoSegment()
+        currentInner = disks.NoUObject()
+        sidebarSignature = ""
+        pageSignature = ""
+        keyGroup = sit.NewSizeGroup(.Horizontal)
+        rows = cells.TextMap<sinty.SidebarRow>(fn(value sinty.SidebarRow) sinty.SidebarRow { value })
+    }
+}
+
+fn freshDisksWindow(app DisksApp) DisksWindow {
+    const base = app.Window(i18n.TrIn("singularity-disks", "Disks"), 1020, 760)
+    DisksWindow { native = .Some(base) cell = cells.NewCell(disksWindowFields()) }
+}
+
+fn NewDisksWindow(app DisksApp) DisksWindow {
+    const made = freshDisksWindow(app)
+    made.SetApp(app.Clone())
+    made.base().Window.SetDefaultSize(1020, 760)
+    made.base().SetTitle(i18n.TrIn("singularity-disks", "Disks"))
+    made.SetSidebar(sinty.NewAppSidebar(230))
+    made.base().SetSidebar(made.Sidebar().Root)
+    made.base().SetSidebarVisible(true)
+    made.SetStack(sit.NewStack())
+    made.Stack().SetTransitionType(sit.StackTransitionType.Crossfade)
+    made.SetEmptyPage(sinty.NewStatusPage("", "", ""))
+    made.EmptyPage().SetIconName("drive-harddisk-symbolic")
+    made.EmptyPage().SetTitle(i18n.TrIn("singularity-disks", "Loading Drives"))
+    discard made.Stack().AddNamed(made.EmptyPage().Root, "empty")
+    made.SetWelcomePage(sinty.NewWelcomePage("dev.sinty.disks", "", ""))
+    made.WelcomePage().SetTitle(i18n.TrIn("singularity-disks", "Disks"))
+    made.WelcomePage().SetSubtitle(i18n.TrIn("singularity-disks", "No drives."))
+    const app2 = app.Clone()
+    made.WelcomePage().AddAction("media-optical", i18n.TrIn("singularity-disks", "Attach Disk Image"), i18n.TrIn("singularity-disks", "Open an ISO or IMG file as a drive"), fn() void capture($app2) {
+        app2.Native().ActivateAction("attach-image", .None)
+    })
+    discard made.Stack().AddNamed(made.WelcomePage().Root, "welcome")
+    discard made.Stack().AddNamed(made.BuildPage(), "page")
+    made.Stack().SetVisibleChildName("empty")
+    made.base().SetContent(made.Stack())
+    const app3 = app.Clone()
+    discard made.base().AddBubbleIcon("list-add-symbolic", i18n.TrIn("singularity-disks", "Attach Disk Image"), fn() void capture($app3) {
+        app3.Native().ActivateAction("attach-image", .None)
+    })
+    const owner = made.Clone()
+    made.SetDriveMenuButton(made.base().AddBubbleIcon("view-more-symbolic", i18n.TrIn("singularity-disks", "Drive Actions"), fn() void capture($owner) { discard owner.ShowDriveMenu() }))
+    made.DriveMenuButton().SetVisible(false)
+    made.InstallMenuActions()
+    registerDisksWindow(made)
+    const owner2 = made.Clone()
+    fibers.Start(fn() void capture($owner2) {
+        owner2.ConnectService()
+    })
+    made
+}
+
+fn DisksWindowShowMenu(menu sinty.ContextMenu) void {
+    discard menu.Popover.OnClosed(fn() void capture(menu) {
+        discard sit.AddIdle(200, fn() bool capture(menu) {
+            menu.Popover.Unparent()
+            return false
+        })
+    })
+    menu.Popup()
+}
+
+fn DisksWindowDescribeError(e values.Fault) String {
+    const remote = remoteErrorName(e.Message)
+    var message = cells.Strip(strippedError(e.Message, remote))
+    if strings.EndsWith(remote, "NotAuthorized") || strings.EndsWith(remote, "NotAuthorizedCanObtain") || strings.EndsWith(remote, "NotAuthorizedDismissed") return i18n.TrIn("singularity-disks", "Not authorized, or no password entered.")
+    if strings.EndsWith(remote, "DeviceBusy") || strings.Contains(message, "target is busy") return i18n.TrIn("singularity-disks", "Device in use. Close the files and apps using it and try again.")
+    if strings.EndsWith(remote, "Cancelled") return i18n.TrIn("singularity-disks", "The operation was cancelled.")
+    if strings.Contains(message, "No keyslot with given passphrase") || strings.Contains(message, "Failed to activate device: Operation not permitted") return i18n.TrIn("singularity-disks", "The passphrase is not correct.")
+    const colon = values.LastIndexOf(message, ": ", 0)
+    if colon > 0 && colon < cells.Length(message) - 2 {
+        message = cells.Substring(message, colon + 2, -1)
+    }
+    if cells.Length(message) > 0 {
+        message = values.Up(cells.Substring(message, 0, 1)) + cells.Substring(message, 1, -1)
+    }
+    if cells.Length(message) > 0 && !strings.EndsWith(message, ".") {
+        message += "."
+    }
+    return message
+}
+
+/// The name in "GDBus.Error:name: reason", or "".
+fn remoteErrorName(message String) String { cells.OrEmpty(sinty.RemoteErrorName(message)) }
+
+fn strippedError(message String, remote String) String {
+    if remote == "" { return strings.Copy(message) }
+    const head = "GDBus.Error:" + remote + ": "
+    if !strings.StartsWith(message, head) { return strings.Copy(message) }
+    cells.Substring(message, cells.Length(head), -1)
+}

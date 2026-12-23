@@ -1,0 +1,708 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.fibers
+import sinty.i18n
+import sinty.platform
+import sinty.values
+import sit
+import std.text as strings
+
+struct blockCopyProgress {
+    done u64
+    total u64
+    rate f64
+}
+
+struct blockCopyFinished {
+    error Option<String>
+    cancelled bool
+}
+
+struct blockCopyData {
+    source i32
+    target i32
+    total u64
+    done u64
+    cancelled i32
+    failure Option<String>
+    started i64
+    progressEvent cells.Signal<blockCopyProgress>
+    finishedEvent cells.Signal<blockCopyFinished>
+}
+
+struct BlockCopy implements cells.Handle<BlockCopy> {
+    cell cells.Cell<blockCopyData>
+
+    fn Clone(self) BlockCopy { BlockCopy { cell = self.cell.Clone() } }
+
+    fn Same(self, other BlockCopy) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Source(self) i32 { cells.Read(self.cell, fn(data blockCopyData) i32 { data.source }) }
+
+    fn SetSource(self, value i32) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.source = value }) }
+
+    fn Target(self) i32 { cells.Read(self.cell, fn(data blockCopyData) i32 { data.target }) }
+
+    fn SetTarget(self, value i32) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.target = value }) }
+
+    fn Total(self) u64 { cells.Read(self.cell, fn(data blockCopyData) u64 { data.total }) }
+
+    fn SetTotal(self, value u64) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.total = value }) }
+
+    fn Done(self) u64 { cells.Read(self.cell, fn(data blockCopyData) u64 { data.done }) }
+
+    fn SetDone(self, value u64) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.done = value }) }
+
+    fn Cancelled(self) i32 { cells.Read(self.cell, fn(data blockCopyData) i32 { data.cancelled }) }
+
+    fn SetCancelled(self, value i32) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.cancelled = value }) }
+
+    fn Failure(self) Option<String> { cells.Read(self.cell, fn(data blockCopyData) Option<String> { cells.CopyOption(data.failure) }) }
+
+    fn SetFailure(self, value Option<String>) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.failure = cells.CopyOption(value) }) }
+
+    fn Started(self) i64 { cells.Read(self.cell, fn(data blockCopyData) i64 { data.started }) }
+
+    fn SetStarted(self, value i64) void { self.cell.Edit(fn(&data blockCopyData) void capture(value) { data.started = value }) }
+
+    fn OnProgress(self, $handler fn(u64, u64, f64) void) u64 { cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyProgress> { data.progressEvent.Clone() }).Connect(fn(value blockCopyProgress) void capture($handler) { handler(value.done, value.total, value.rate) }) }
+
+    fn EmitProgress(self, done u64, total u64, rate f64) void { cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyProgress> { data.progressEvent.Clone() }).Emit(blockCopyProgress { done = done total = total rate = rate }) }
+
+    fn ForgetProgress(self, id u64) void { cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyProgress> { data.progressEvent.Clone() }).Disconnect(id) }
+
+    fn OnFinished(self, $handler fn(Option<String>, bool) void) u64 { cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyFinished> { data.finishedEvent.Clone() }).Connect(fn(value blockCopyFinished) void capture($handler) { handler(value.error, value.cancelled) }) }
+
+    fn EmitFinished(self, error Option<String>, cancelled bool) void { cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyFinished> { data.finishedEvent.Clone() }).Emit(blockCopyFinished { error = cells.CopyOption(error) cancelled = cancelled }) }
+
+    fn ForgetFinished(self, id u64) void { cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyFinished> { data.finishedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyProgress> { data.progressEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data blockCopyData) cells.Signal<blockCopyFinished> { data.finishedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Cancel(self) void { self.SetCancelled(1) }
+
+    fn Start(self) void {
+        self.SetStarted(values.MonotonicMicros())
+        const owner = self.Clone()
+        const tick = sit.AddTimeout(0, 250, fn() bool capture($owner) {
+            owner.tell()
+            return true
+        })
+        const owner2 = self.Clone()
+        fibers.Start(fn() void capture($owner2, tick) {
+            owner2.copyAll()
+            discard sit.RemoveSource(tick)
+            owner2.tell()
+            owner2.EmitFinished(owner2.Failure(), owner2.Cancelled() != 0)
+        })
+    }
+
+    fn tell(self) void {
+        const secs = values.RealOfI64(values.MonotonicMicros() - self.Started()) / 1000000.0
+        const now = self.Done()
+        self.EmitProgress(now, self.Total(), values.RealOfU64(now) / secs if secs > 0.0 else 0.0)
+    }
+
+    /// Copies piece by piece, each on a worker, until the end, a failure or Cancel.
+    fn copyAll(self) void {
+        const size = values.UlongOfI32(BlockCopyChunk())
+        const buffer = newBlockBuffer(size)
+        const address = buffer.address
+        const source = self.Source()
+        const target = self.Target()
+        while self.Cancelled() == 0 {
+            const step = fibers.InWorker<chunkResult>(fn() chunkResult capture(source, target, address, size) { copyChunk(source, target, address, size) })
+            if step.count < 0 {
+                const shape = if step.reading { i18n.TrIn("singularity-disks", "Reading failed: %s") } else { i18n.TrIn("singularity-disks", "Writing failed: %s") }
+                self.SetFailure(.Some(i18n.Fill1(shape, systemError(step.code))))
+                break
+            }
+            if step.count == 0 break
+            self.SetDone(values.AddU64(self.Done(), values.UlongOfI64(step.count)))
+        }
+        if self.Failure().IsNone() && self.Cancelled() == 0 {
+            const code = fibers.InWorker<i32>(fn() i32 capture(target) { syncDescriptor(target) })
+            if code != 0 { self.SetFailure(.Some(i18n.Fill1(i18n.TrIn("singularity-disks", "Writing failed: %s"), systemError(code)))) }
+        }
+        closeDescriptor(source)
+        closeDescriptor(target)
+    }
+}
+
+fn NoBlockCopy() BlockCopy { BlockCopy { cell = cells.NullCell<blockCopyData>() } }
+
+fn blockCopyFields() blockCopyData {
+
+    blockCopyData {
+        source = 0
+        target = 0
+        total = 0
+        done = 0
+        cancelled = 0
+        failure = .None
+        started = 0
+        progressEvent = cells.NewSignal<blockCopyProgress>()
+        finishedEvent = cells.NewSignal<blockCopyFinished>()
+    }
+}
+
+fn freshBlockCopy() BlockCopy {
+
+    BlockCopy { cell = cells.NewCell(blockCopyFields()) }
+}
+
+fn NewBlockCopy(source i32, target i32, total u64) BlockCopy {
+    const made = freshBlockCopy()
+    made.SetSource(source)
+    made.SetTarget(target)
+    made.SetTotal(total)
+    made
+}
+
+fn BlockCopyChunk() i32 { 4 * 1024 * 1024 }
+
+struct imageDialogData {
+    block disks.UObject
+    restore bool
+    file platform.File
+    fileLabel Option<sit.Label>
+    status Option<sit.Label>
+    detail Option<sit.Label>
+    bar Option<sit.ProgressBar>
+    primary Option<sit.Button>
+    cancel Option<sit.Button>
+    choose Option<sit.Button>
+    copy BlockCopy
+    done bool
+}
+
+struct ImageDialog implements cells.Handle<ImageDialog> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<imageDialogData>
+
+    fn Clone(self) ImageDialog { ImageDialog { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+
+    fn Block(self) disks.UObject { cells.Read(self.cell, fn(data imageDialogData) disks.UObject { data.block.Clone() }) }
+
+    fn SetBlock(self, value disks.UObject) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.block = value.Clone() }) }
+
+    fn Restore(self) bool { cells.Read(self.cell, fn(data imageDialogData) bool { data.restore }) }
+
+    fn SetRestore(self, value bool) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.restore = value }) }
+
+    fn File(self) platform.File { cells.Read(self.cell, fn(data imageDialogData) platform.File { data.file.Clone() }) }
+
+    fn SetFile(self, value platform.File) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.file = value.Clone() }) }
+
+    fn FileLabel(self) sit.Label { cells.Read(self.cell, fn(data imageDialogData) sit.Label { values.Must(data.fileLabel) }) }
+
+    fn SetFileLabel(self, value sit.Label) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.fileLabel = .Some(value) }) }
+
+    fn Status(self) sit.Label { cells.Read(self.cell, fn(data imageDialogData) sit.Label { values.Must(data.status) }) }
+
+    fn SetStatus(self, value sit.Label) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.status = .Some(value) }) }
+
+    fn Detail(self) sit.Label { cells.Read(self.cell, fn(data imageDialogData) sit.Label { values.Must(data.detail) }) }
+
+    fn SetDetail(self, value sit.Label) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.detail = .Some(value) }) }
+
+    fn Bar(self) sit.ProgressBar { cells.Read(self.cell, fn(data imageDialogData) sit.ProgressBar { values.Must(data.bar) }) }
+
+    fn SetBar(self, value sit.ProgressBar) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.bar = .Some(value) }) }
+
+    fn Primary(self) sit.Button { cells.Read(self.cell, fn(data imageDialogData) sit.Button { values.Must(data.primary) }) }
+
+    fn SetPrimary(self, value sit.Button) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.primary = .Some(value) }) }
+
+    fn Cancel(self) sit.Button { cells.Read(self.cell, fn(data imageDialogData) sit.Button { values.Must(data.cancel) }) }
+
+    fn SetCancel(self, value sit.Button) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.cancel = .Some(value) }) }
+
+    fn Choose(self) sit.Button { cells.Read(self.cell, fn(data imageDialogData) sit.Button { values.Must(data.choose) }) }
+
+    fn SetChoose(self, value sit.Button) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.choose = .Some(value) }) }
+
+    fn Copy(self) BlockCopy { cells.Read(self.cell, fn(data imageDialogData) BlockCopy { data.copy.Clone() }) }
+
+    fn SetCopy(self, value BlockCopy) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.copy = value.Clone() }) }
+
+    fn Done(self) bool { cells.Read(self.cell, fn(data imageDialogData) bool { data.done }) }
+
+    fn SetDone(self, value bool) void { self.cell.Edit(fn(&data imageDialogData) void capture(value) { data.done = value }) }
+
+    fn Busy(self) bool {
+        return !self.Copy().IsNull() && !self.Done()
+    }
+
+    fn PickFile(self) void {
+        const dialog = sit.NewFileDialog()
+        if self.Restore() {
+            dialog.SetTitle(i18n.TrIn("singularity-disks", "Choose Disk Image"))
+            const filter = sit.NewFileFilter()
+            filter.SetName(i18n.TrIn("singularity-disks", "Disk Images"))
+            for s in cells.TextsOf(["img", "iso", "raw", "bin"]).Items() {
+                filter.AddSuffix(s)
+            }
+            filter.AddMimeType("application/x-cd-image")
+            filter.AddMimeType("application/x-raw-disk-image")
+            const all = sit.NewFileFilter()
+            all.SetName(i18n.TrIn("singularity-disks", "All Files"))
+            all.AddPattern("*")
+            const filters = sinty.NewFileFilters()
+            filters.Append(filter)
+            filters.Append(all)
+            dialog.SetFilters(filters)
+            const owner = self.Clone()
+            fibers.Start(fn() void capture(dialog, $owner) {
+                const outcome = dialog.Open(.Some(owner.Clone()), .None)
+                var failure Option<values.Fault> = .None
+                while true {
+                    owner.ApplyFile(outcome)
+                    break
+                }
+            })
+        } else {
+            dialog.SetTitle(i18n.TrIn("singularity-disks", "Save Disk Image"))
+            const label = self.Block().Str(IfaceBlock(), "IdLabel")
+            const stem = strings.Copy(label) if label != "" else values.BaseName(self.Block().Device())
+            dialog.SetInitialName(stem + " " + platform.DateTimeNowLocal().Format("%Y-%m-%d %H%M") + ".img")
+            const owner = self.Clone()
+            fibers.Start(fn() void capture(dialog, $owner) {
+                const outcome = dialog.Save(.Some(owner.Clone()), .None)
+                var failure Option<values.Fault> = .None
+                while true {
+                    owner.ApplyFile(outcome)
+                    break
+                }
+            })
+        }
+    }
+
+    fn ApplyFile(self, chosen platform.File) void {
+        if chosen.IsNull() || chosen.GetPath().IsNone() return
+        self.SetFile(chosen.Clone())
+        self.FileLabel().SetLabel(cells.OrEmpty(chosen.GetPath()))
+        self.FileLabel().RemoveCssClass("dim-label")
+        self.Status().SetLabel("")
+        self.Status().RemoveCssClass("error")
+        self.Primary().SetSensitive(true)
+        if self.Restore() {
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = platform.QueryInfo(chosen, true) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const info = got.Clone()
+                const size = values.UlongOfI64(info.GetSize())
+                const capacity = self.Block().U64(IfaceBlock(), "Size")
+                self.Detail().SetLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "Image size: %s"), FormatSize(size)))
+                if size > capacity {
+                    self.Status().SetLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "The image is larger than the destination (%s)."), FormatSize(capacity)))
+                    self.Status().AddCssClass("error")
+                    self.Primary().SetSensitive(false)
+                } else {
+                    if size < capacity {
+                        self.Detail().SetLabel(self.Detail().GetLabel() + (", " + i18n.Fill1(i18n.TrIn("singularity-disks", "%s at the end stays unchanged"), FormatSize(values.SubU64(capacity, size)))))
+                    }
+                }
+                break
+            }
+            match failure {
+                Some(e): {
+                    self.Status().SetLabel(e.Message)
+                    self.Primary().SetSensitive(false)
+                }
+                None: {}
+            }
+        }
+    }
+
+    fn Begin(self) void {
+        self.Primary().SetSensitive(false)
+        self.Choose().SetSensitive(false)
+        self.Status().RemoveCssClass("error")
+        self.Status().SetLabel(i18n.TrIn("singularity-disks", "Preparing"))
+        var fdBlock = 0
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = OpenBlockFd(self.Block(), "OpenForRestore" if self.Restore() else "OpenForBackup") else fault {
+                failure = .Some(fault)
+                break
+            }
+            fdBlock = got
+            break
+        }
+        match failure {
+            Some(e): {
+                self.Fail(DisksWindowDescribeError(e))
+                return
+            }
+            None: {}
+        }
+        const path = self.File().GetPath()
+        const fdFile = openImage(cells.OrEmpty(path), self.Restore()) else problem {
+            closeDescriptor(fdBlock)
+            self.Fail(i18n.Fill2(i18n.TrIn("singularity-disks", "Cannot open %s: %s"), cells.OrEmpty(path), problem))
+            return
+        }
+        const total u64 = self.FileSize() if self.Restore() else self.Block().U64(IfaceBlock(), "Size")
+        self.SetCopy(NewBlockCopy(fdFile, fdBlock, total) if self.Restore() else NewBlockCopy(fdBlock, fdFile, total))
+        self.Bar().SetVisible(true)
+        self.Status().SetLabel(i18n.TrIn("singularity-disks", "Restoring") if self.Restore() else i18n.TrIn("singularity-disks", "Copying"))
+        const owner = self.Clone()
+        discard self.Copy().OnProgress(fn(doneBytes u64, all u64, rate f64) void capture($owner) {
+            owner.Bar().SetFraction(values.RealOfU64(doneBytes) / values.RealOfU64(all) if all > 0 else 0.0)
+            const eta = i18n.Fill1(i18n.TrIn("singularity-disks", ", %s left"), FormatDuration(values.LongOfF64(values.RealOfU64(values.SubU64(all, doneBytes)) / rate))) if rate > 0.0 && all > doneBytes else ""
+            owner.Detail().SetLabel(i18n.Fill3(i18n.TrIn("singularity-disks", "%s of %s, %s"), FormatSize(doneBytes), FormatSize(all), FormatRate(rate)) + eta)
+        })
+        const owner2 = self.Clone()
+        const path2 = cells.CopyOption(path)
+        discard self.Copy().OnFinished(fn(error Option<String>, wasCancelled bool) void capture($owner2, $path2) {
+            owner2.SetDone(true)
+            owner2.Primary().SetVisible(false)
+            owner2.Cancel().SetLabel(i18n.TrIn("singularity-disks", "Close"))
+            if !error.IsNone() || wasCancelled {
+                if !owner2.Restore() {
+                    discard values.RemoveFile(cells.OrEmpty(path2))
+                }
+                if wasCancelled {
+                    owner2.Status().SetLabel(i18n.TrIn("singularity-disks", "Stopped. The destination is partly written and may not work.") if owner2.Restore() else i18n.TrIn("singularity-disks", "Stopped. The partial image was removed."))
+                } else {
+                    owner2.Status().SetLabel(cells.OrEmpty(error))
+                    owner2.Status().AddCssClass("error")
+                }
+                return
+            }
+            owner2.Bar().SetFraction(1.0)
+            owner2.Status().SetLabel(i18n.TrIn("singularity-disks", "The image was restored.") if owner2.Restore() else i18n.TrIn("singularity-disks", "The image was saved."))
+        })
+        self.Copy().Start()
+    }
+
+    fn FileSize(self) u64 {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = platform.QueryInfo(self.File(), true) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return values.UlongOfI64(got.GetSize())
+        }
+        match failure {
+            Some(e): {
+                return 0
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn Fail(self, message String) void {
+        self.Status().SetLabel(message)
+        self.Status().AddCssClass("error")
+        self.Primary().SetSensitive(true)
+        self.Choose().SetSensitive(true)
+    }
+}
+
+fn NoImageDialog() ImageDialog { ImageDialog { native = .None cell = cells.NullCell<imageDialogData>() } }
+
+fn imageDialogFields() imageDialogData {
+
+    imageDialogData {
+        block = disks.NoUObject()
+        restore = false
+        file = platform.NoFile()
+        fileLabel = .None
+        status = .None
+        detail = .None
+        bar = .None
+        primary = .None
+        cancel = .None
+        choose = .None
+        copy = NoBlockCopy()
+        done = false
+    }
+}
+
+fn freshImageDialog(app sit.Application) ImageDialog {
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    ImageDialog { native = .Some(base) cell = cells.NewCell(imageDialogFields()) }
+}
+
+fn NewImageDialog(app DisksApp, block disks.UObject, restore bool) ImageDialog {
+    const made = freshImageDialog(app.Native())
+    made.base().Window.SetTransientFor(values.Must(DialogParent(app.Native(), made.base().Window)))
+    made.SetBlock(block.Clone())
+    made.SetRestore(restore)
+    made.base().Window.SetTitle(i18n.TrIn("singularity-disks", "Restore Disk Image") if restore else i18n.TrIn("singularity-disks", "Create Disk Image"))
+    made.base().Window.SetDefaultSize(480, -1)
+    const box = sit.NewBox(sit.Orientation.Vertical, 12)
+    box.SetMarginTop(8)
+    box.SetMarginStart(20)
+    box.SetMarginEnd(20)
+    box.SetMarginBottom(16)
+    var name = block.Str(IfaceBlock(), "IdLabel")
+    if name == "" {
+        name = block.Device()
+    }
+    const intro = sit.NewLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "Writes an image file to %s (%s), replacing its contents."), name, FormatSize(block.U64(IfaceBlock(), "Size"))) if restore else i18n.Fill2(i18n.TrIn("singularity-disks", "Save an exact copy of %s (%s) to a file."), name, FormatSize(block.U64(IfaceBlock(), "Size"))))
+    intro.SetWrap(true)
+    intro.SetXalign(0)
+    box.Append(intro)
+    const fileRow = sit.NewBox(sit.Orientation.Horizontal, 8)
+    made.SetFileLabel(sit.NewLabel(i18n.TrIn("singularity-disks", "No file chosen")))
+    made.FileLabel().SetXalign(0)
+    made.FileLabel().SetHexpand(true)
+    made.FileLabel().SetEllipsize(sit.EllipsizeMode.Middle)
+    made.FileLabel().AddCssClass("dim-label")
+    fileRow.Append(made.FileLabel())
+    made.SetChoose(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Choose Image") if restore else i18n.TrIn("singularity-disks", "Choose Location")))
+    const owner = made.Clone()
+    discard made.Choose().OnClicked(fn() void capture($owner) { discard owner.PickFile() })
+    fileRow.Append(made.Choose())
+    box.Append(fileRow)
+    made.SetBar(sit.NewProgressBar())
+    made.Bar().SetVisible(false)
+    box.Append(made.Bar())
+    made.SetStatus(sit.NewLabel(""))
+    made.Status().SetXalign(0)
+    made.Status().SetWrap(true)
+    box.Append(made.Status())
+    made.SetDetail(sit.NewLabel(""))
+    made.Detail().SetXalign(0)
+    made.Detail().AddCssClass("dim-label")
+    made.Detail().AddCssClass("caption")
+    box.Append(made.Detail())
+    const items = cells.NewList<sit.Label>(fn(value sit.Label) sit.Label { value }, fn(left sit.Label, right sit.Label) bool { false })
+    items.Add(made.Status())
+    items.Add(made.Detail())
+    for l in items.Items() {
+        l.SetVisible(false)
+        const label = l
+        discard l.OnNotify("label", fn() void capture(label) {
+            label.SetVisible(label.GetLabel() != "")
+        })
+    }
+    const actions = sit.NewBox(sit.Orientation.Horizontal, 8)
+    actions.SetHalign(sit.Align.End)
+    actions.SetMarginTop(8)
+    made.SetCancel(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Cancel")))
+    const owner2 = made.Clone()
+    discard made.Cancel().OnClicked(fn() void capture($owner2) {
+        if !owner2.Copy().IsNull() && !owner2.Done() {
+            owner2.Copy().Cancel()
+        } else {
+            owner2.base().CloseDialog()
+        }
+    })
+    made.base().SetCancelButton(made.Cancel())
+    made.SetPrimary(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Restore") if restore else i18n.TrIn("singularity-disks", "Create")))
+    made.Primary().AddCssClass("destructive-action" if restore else "suggested-action")
+    made.Primary().SetSensitive(false)
+    const owner5 = made.Clone()
+    discard made.Primary().OnClicked(fn() void capture($owner5) {
+        const owner3 = owner5.Clone()
+        fibers.Start(fn() void capture($owner3) { owner3.Begin() })
+    })
+    actions.Append(made.Cancel())
+    actions.Append(made.Primary())
+    box.Append(actions)
+    made.base().Content.Append(box)
+    const working = made.Clone()
+    registerBusyCheck(made.base().Window, fn() bool capture($working) { working.Busy() })
+    const owner6 = made.Clone()
+    discard made.base().Window.OnCloseRequest(fn() bool capture($owner6) {
+        if !owner6.Copy().IsNull() && !owner6.Done() {
+            owner6.Copy().Cancel()
+            return true
+        }
+        return false
+    })
+    made
+}
+
+struct attachImageDialogData {
+    client disks.UDisksClient
+    file platform.File
+    fileLabel Option<sit.Label>
+    readOnly Option<sit.Switch>
+}
+
+struct AttachImageDialog implements cells.Handle<AttachImageDialog> {
+    base FormDialog
+    cell cells.Cell<attachImageDialogData>
+
+    fn Clone(self) AttachImageDialog { AttachImageDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other AttachImageDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Client(self) disks.UDisksClient { cells.Read(self.cell, fn(data attachImageDialogData) disks.UDisksClient { data.client.Clone() }) }
+
+    fn SetClient(self, value disks.UDisksClient) void { self.cell.Edit(fn(&data attachImageDialogData) void capture(value) { data.client = value.Clone() }) }
+
+    fn File(self) platform.File { cells.Read(self.cell, fn(data attachImageDialogData) platform.File { data.file.Clone() }) }
+
+    fn SetFile(self, value platform.File) void { self.cell.Edit(fn(&data attachImageDialogData) void capture(value) { data.file = value.Clone() }) }
+
+    fn FileLabel(self) sit.Label { cells.Read(self.cell, fn(data attachImageDialogData) sit.Label { values.Must(data.fileLabel) }) }
+
+    fn SetFileLabel(self, value sit.Label) void { self.cell.Edit(fn(&data attachImageDialogData) void capture(value) { data.fileLabel = .Some(value) }) }
+
+    fn ReadOnly(self) sit.Switch { cells.Read(self.cell, fn(data attachImageDialogData) sit.Switch { values.Must(data.readOnly) }) }
+
+    fn SetReadOnly(self, value sit.Switch) void { self.cell.Edit(fn(&data attachImageDialogData) void capture(value) { data.readOnly = .Some(value) }) }
+
+    fn ChooseFile(self) void {
+        const dialog = sit.NewFileDialog()
+        dialog.SetTitle(i18n.TrIn("singularity-disks", "Choose Disk Image"))
+        const owner = self.Clone()
+        fibers.Start(fn() void capture(dialog, $owner) {
+            const outcome = dialog.Open(.Some(owner.Clone()), .None)
+            var failure Option<values.Fault> = .None
+            while true {
+                const chosen = outcome
+                if chosen.IsNull() || chosen.GetPath().IsNone() return
+                owner.SetFile(chosen.Clone())
+                owner.FileLabel().SetLabel(cells.OrEmpty(chosen.GetPath()))
+                owner.FileLabel().RemoveCssClass("dim-label")
+                owner.base.Primary().SetSensitive(true)
+                break
+            }
+        })
+    }
+
+    fn Validate(self) Option<String> {
+        return .Some(i18n.TrIn("singularity-disks", "Choose an image file.")) if self.File().IsNull() else .None
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const got = self.Client().LoopSetup(cells.OrEmpty(self.File().GetPath()), self.ReadOnly().GetActive()) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoAttachImageDialog() AttachImageDialog { AttachImageDialog { base = NoFormDialog() cell = cells.NullCell<attachImageDialogData>() } }
+
+fn attachImageDialogFields() attachImageDialogData {
+
+    attachImageDialogData {
+        client = disks.NoUDisksClient()
+        file = platform.NoFile()
+        fileLabel = .None
+        readOnly = .None
+    }
+}
+
+fn freshAttachImageDialog(app sit.Application) AttachImageDialog {
+    const cell0 = cells.NewCell(attachImageDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    AttachImageDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .AttachImageDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewAttachImageDialog(app DisksApp, client disks.UDisksClient) AttachImageDialog {
+    const made = freshAttachImageDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Attach Disk Image")
+    const actionValue = i18n.TrIn("singularity-disks", "Attach")
+    const destructive = false
+    made.base.base().Window.SetTitle(title)
+    made.base.base().Window.SetDefaultSize(520, -1)
+    made.base.base().Window.SetTransientFor(values.Must(DialogParent(app2, made.base.base().Window)))
+    made.base.SetBody(sit.NewBox(sit.Orientation.Vertical, 12))
+    made.base.Body().SetMarginTop(8)
+    made.base.Body().SetMarginStart(20)
+    made.base.Body().SetMarginEnd(20)
+    made.base.SetScroll(sit.NewScrolledWindow())
+    const policy = made.base.Scroll().GetPolicy()
+    made.base.Scroll().SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    made.base.Scroll().SetPropagateNaturalHeight(true)
+    made.base.Scroll().SetMaxContentHeight(520)
+    made.base.Scroll().SetChild(made.base.Body())
+    made.base.base().Content.Append(made.base.Scroll())
+    made.base.SetErrorLabel(sit.NewLabel(""))
+    made.base.ErrorLabel().AddCssClass("error")
+    made.base.ErrorLabel().SetWrap(true)
+    made.base.ErrorLabel().SetXalign(0)
+    made.base.ErrorLabel().SetVisible(false)
+    made.base.ErrorLabel().SetMarginStart(20)
+    made.base.ErrorLabel().SetMarginEnd(20)
+    made.base.ErrorLabel().SetMarginTop(8)
+    made.base.base().Content.Append(made.base.ErrorLabel())
+    const actions = sit.NewBox(sit.Orientation.Horizontal, 8)
+    actions.SetMarginTop(16)
+    actions.SetMarginBottom(16)
+    actions.SetMarginStart(20)
+    actions.SetMarginEnd(20)
+    made.base.SetSpinner(sit.NewSpinner())
+    made.base.Spinner().SetVisible(false)
+    actions.Append(made.base.Spinner())
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    actions.Append(spacer)
+    made.base.SetCancelButton(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Cancel")))
+    const owner = made.base.Clone()
+    discard made.base.CancelButton().OnClicked(fn() void capture($owner) {
+        owner.base().CloseDialog()
+    })
+    made.base.base().SetCancelButton(made.base.CancelButton())
+    made.base.SetPrimary(sit.NewButtonWithLabel(actionValue))
+    made.base.Primary().AddCssClass("destructive-action" if destructive else "suggested-action")
+    const owner2 = made.Clone()
+    discard made.base.Primary().OnClicked(fn() void capture($owner2) { discard owner2.base.Start() })
+    actions.Append(made.base.CancelButton())
+    actions.Append(made.base.Primary())
+    made.base.base().Content.Append(actions)
+    made.SetClient(client.Clone())
+    const fileRow = sit.NewBox(sit.Orientation.Horizontal, 8)
+    made.SetFileLabel(sit.NewLabel(i18n.TrIn("singularity-disks", "No file chosen")))
+    made.FileLabel().SetXalign(0)
+    made.FileLabel().SetHexpand(true)
+    made.FileLabel().SetEllipsize(sit.EllipsizeMode.Middle)
+    made.FileLabel().AddCssClass("dim-label")
+    fileRow.Append(made.FileLabel())
+    const choose = sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Choose Image"))
+    const owner3 = made.Clone()
+    discard choose.OnClicked(fn() void capture($owner3) { discard owner3.ChooseFile() })
+    fileRow.Append(choose)
+    made.base.Body().Append(fileRow)
+    made.SetReadOnly(sit.NewSwitch())
+    made.ReadOnly().SetActive(true)
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Read-Only"), made.ReadOnly().AsWidget())
+    const hint = sit.NewLabel(i18n.TrIn("singularity-disks", "Stays attached until detached or restart."))
+    hint.SetWrap(true)
+    hint.SetXalign(0)
+    hint.AddCssClass("dim-label")
+    hint.AddCssClass("caption")
+    made.base.Body().Append(hint)
+    made.base.Primary().SetSensitive(false)
+    made
+}
+
+fn OpenBlockFd(block disks.UObject, method String) Result<i32, values.Fault> {
+    block.CallWithFd(method, appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])))
+}

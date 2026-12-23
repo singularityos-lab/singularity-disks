@@ -1,0 +1,265 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import sit.gio
+import std.format
+import std.text as strings
+
+struct fsOptionData {
+    id String
+    label String
+    detail String
+    fsType String
+    encrypted bool
+    labelMax i32
+}
+
+struct FsOption implements cells.Handle<FsOption> {
+    cell cells.Cell<fsOptionData>
+
+    fn Clone(self) FsOption { FsOption { cell = self.cell.Clone() } }
+
+    fn Same(self, other FsOption) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data fsOptionData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data fsOptionData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data fsOptionData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data fsOptionData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn Detail(self) String { cells.Read(self.cell, fn(data fsOptionData) String { strings.Copy(data.detail) }) }
+
+    fn SetDetail(self, value String) void { self.cell.Edit(fn(&data fsOptionData) void capture(value) { data.detail = strings.Copy(value) }) }
+
+    fn FsType(self) String { cells.Read(self.cell, fn(data fsOptionData) String { strings.Copy(data.fsType) }) }
+
+    fn SetFsType(self, value String) void { self.cell.Edit(fn(&data fsOptionData) void capture(value) { data.fsType = strings.Copy(value) }) }
+
+    fn Encrypted(self) bool { cells.Read(self.cell, fn(data fsOptionData) bool { data.encrypted }) }
+
+    fn SetEncrypted(self, value bool) void { self.cell.Edit(fn(&data fsOptionData) void capture(value) { data.encrypted = value }) }
+
+    fn LabelMax(self) i32 { cells.Read(self.cell, fn(data fsOptionData) i32 { data.labelMax }) }
+
+    fn SetLabelMax(self, value i32) void { self.cell.Edit(fn(&data fsOptionData) void capture(value) { data.labelMax = value }) }
+}
+
+fn NoFsOption() FsOption { FsOption { cell = cells.NullCell<fsOptionData>() } }
+
+fn fsOptionFields() fsOptionData {
+
+    fsOptionData {
+        id = ""
+        label = ""
+        detail = ""
+        fsType = ""
+        encrypted = false
+        labelMax = 0
+    }
+}
+
+fn freshFsOption() FsOption {
+
+    FsOption { cell = cells.NewCell(fsOptionFields()) }
+}
+
+fn NewFsOption(id String, label String, detail String, fsType String, encrypted bool, labelMax i32) FsOption {
+    const made = freshFsOption()
+    made.SetIdValue(strings.Copy(id))
+    made.SetLabel(strings.Copy(label))
+    made.SetDetail(strings.Copy(detail))
+    made.SetFsType(strings.Copy(fsType))
+    made.SetEncrypted(encrypted)
+    made.SetLabelMax(labelMax)
+    made
+}
+
+struct formatData {
+    made bool
+}
+
+struct Format implements cells.Handle<Format> {
+    cell cells.Cell<formatData>
+
+    fn Clone(self) Format { Format { cell = self.cell.Clone() } }
+
+    fn Same(self, other Format) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFormat() Format { Format { cell = cells.NullCell<formatData>() } }
+
+fn formatFields() formatData {
+
+    formatData {
+        made = true
+    }
+}
+
+fn freshFormat() Format {
+
+    Format { cell = cells.NewCell(formatFields()) }
+}
+
+fn NewFormat() Format {
+    const made = freshFormat()
+    made
+}
+
+fn FormatSize(bytes u64) String {
+    return gio.FormatSize(bytes)
+}
+
+fn FormatSizeLong(bytes u64) String {
+    return i18n.Fill2(i18n.TrIn("singularity-disks", "%s (%s bytes)"), gio.FormatSize(bytes), FormatGroupDigits(bytes))
+}
+
+fn FormatGroupDigits(valueValue u64) String {
+    const digits = format.U64(valueValue)
+    const builder = cells.NewWriter()
+    var count = 0
+    for i in range(cells.Length(digits) - 1, 0 - 1, -1) {
+        builder.Prepend(cells.CharText(values.UintOfI8(values.SmallOfU8(cells.ByteAt(digits, i)))))
+        count += 1
+        if count % 3 == 0 && i > 0 {
+            builder.Prepend(cells.CharText(44))
+        }
+    }
+    return builder.Text()
+}
+
+fn FormatParseSize(text String, unit u64) u64 {
+    const clean = values.Replaced(cells.Strip(text), ",", ".")
+    const valueValue = values.ParseReal(clean)
+    if valueValue <= 0.0 return 0
+    return values.UlongOfF64(valueValue * values.RealOfU64(unit))
+}
+
+fn FormatOptions() cells.List<FsOption> {
+    const list = cells.Handles<FsOption>()
+    list.Add(NewFsOption("ext4", i18n.TrIn("singularity-disks", "Linux (Ext4)"), i18n.TrIn("singularity-disks", "For Linux systems and internal drives"), "ext4", false, 16))
+    list.Add(NewFsOption("luks-ext4", i18n.TrIn("singularity-disks", "Encrypted Linux (LUKS + Ext4)"), i18n.TrIn("singularity-disks", "Protected by a passphrase, for Linux systems"), "ext4", true, 16))
+    list.Add(NewFsOption("btrfs", i18n.TrIn("singularity-disks", "Btrfs"), i18n.TrIn("singularity-disks", "Snapshots and checksums, for Linux systems"), "btrfs", false, 255))
+    list.Add(NewFsOption("xfs", i18n.TrIn("singularity-disks", "XFS"), i18n.TrIn("singularity-disks", "Large files and servers, for Linux systems"), "xfs", false, 12))
+    list.Add(NewFsOption("exfat", i18n.TrIn("singularity-disks", "exFAT"), i18n.TrIn("singularity-disks", "Works on Linux, Windows and macOS, large files"), "exfat", false, 15))
+    list.Add(NewFsOption("vfat", i18n.TrIn("singularity-disks", "FAT32"), i18n.TrIn("singularity-disks", "Works almost everywhere, files up to 4 GB"), "vfat", false, 11))
+    list.Add(NewFsOption("ntfs", i18n.TrIn("singularity-disks", "NTFS"), i18n.TrIn("singularity-disks", "For Windows systems"), "ntfs", false, 128))
+    list.Add(NewFsOption("swap", i18n.TrIn("singularity-disks", "Swap"), i18n.TrIn("singularity-disks", "Extra memory for Linux"), "swap", false, 15))
+    list.Add(NewFsOption("empty", i18n.TrIn("singularity-disks", "No Filesystem"), i18n.TrIn("singularity-disks", "Leave the space empty"), "empty", false, 0))
+    return list
+}
+
+fn FormatFilesystemName(idType String, idVersion String) String {
+    if idType == "ext2" return "Ext2"
+    if idType == "ext3" return "Ext3"
+    if idType == "ext4" return "Ext4"
+    if idType == "btrfs" return "Btrfs"
+    if idType == "xfs" return "XFS"
+    if idType == "vfat" {
+        return "FAT (" + idVersion + ")" if idVersion != "" else "FAT"
+    }
+    if idType == "exfat" return "exFAT"
+    if idType == "ntfs" return "NTFS"
+    if idType == "swap" return i18n.TrIn("singularity-disks", "Swap")
+    if idType == "crypto_LUKS" {
+        return i18n.Fill1(i18n.TrIn("singularity-disks", "LUKS Encryption (version %s)"), idVersion) if idVersion != "" else i18n.TrIn("singularity-disks", "LUKS Encryption")
+    }
+    if idType == "LVM2_member" return i18n.TrIn("singularity-disks", "LVM Physical Volume")
+    if idType == "linux_raid_member" return i18n.TrIn("singularity-disks", "RAID Member")
+    if idType == "iso9660" return i18n.TrIn("singularity-disks", "ISO 9660")
+    if idType == "udf" return "UDF"
+    if idType == "hfsplus" return "HFS+"
+    if idType == "apfs" return "APFS"
+    if idType == "f2fs" return "F2FS"
+    if idType == "squashfs" return "SquashFS"
+    if idType == "erofs" return "EROFS"
+    if idType == "zfs_member" return i18n.TrIn("singularity-disks", "ZFS Member")
+    if idType == "bitlocker" return i18n.TrIn("singularity-disks", "BitLocker Encryption")
+    if idType == "" return i18n.TrIn("singularity-disks", "Unknown")
+    return strings.Copy(idType)
+}
+
+fn FormatGptTypeName(guid String) String {
+    const subject = values.Down(guid)
+    if subject == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" return i18n.TrIn("singularity-disks", "EFI System")
+    if subject == "21686148-6449-6e6f-744e-656564454649" return i18n.TrIn("singularity-disks", "BIOS Boot")
+    if subject == "0fc63daf-8483-4772-8e79-3d69d8477de4" return i18n.TrIn("singularity-disks", "Linux Filesystem")
+    if subject == "4f68bce3-e8cd-4db1-96e7-fbcaf984b709" return i18n.TrIn("singularity-disks", "Linux Root (x86-64)")
+    if subject == "933ac7e1-2eb4-4f13-b844-0e14e2aef915" return i18n.TrIn("singularity-disks", "Linux Home")
+    if subject == "0657fd6d-a4ab-43c4-84e5-0933c84b4f4f" return i18n.TrIn("singularity-disks", "Linux Swap")
+    if subject == "e6d6d379-f507-44c2-a23c-238f2a3df928" return i18n.TrIn("singularity-disks", "Linux LVM")
+    if subject == "a19d880f-05fc-4d3b-a006-743f0f84911e" return i18n.TrIn("singularity-disks", "Linux RAID")
+    if subject == "ca7d7ccb-63ed-4c53-861c-1742536059cc" return i18n.TrIn("singularity-disks", "Linux LUKS")
+    if subject == "bc13c2ff-59e6-4262-a352-b275fd6f7172" return i18n.TrIn("singularity-disks", "Linux Extended Boot")
+    if subject == "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7" return i18n.TrIn("singularity-disks", "Basic Data")
+    if subject == "e3c9e316-0b5c-4db8-817d-f92df00215ae" return i18n.TrIn("singularity-disks", "Microsoft Reserved")
+    if subject == "de94bba4-06d1-4d40-a16a-bfd50179d6ac" return i18n.TrIn("singularity-disks", "Windows Recovery")
+    if subject == "48465300-0000-11aa-aa11-00306543ecac" return i18n.TrIn("singularity-disks", "Apple HFS+")
+    if subject == "7c3457ef-0000-11aa-aa11-00306543ecac" return i18n.TrIn("singularity-disks", "Apple APFS")
+    return strings.Copy(guid)
+}
+
+fn FormatDosTypeName(code String) String {
+    var c = values.Down(code)
+    if strings.StartsWith(c, "0x") {
+        c = cells.Substring(c, 2, -1)
+    }
+    if c == "83" return i18n.TrIn("singularity-disks", "Linux")
+    if c == "82" return i18n.TrIn("singularity-disks", "Linux Swap")
+    if c == "8e" return i18n.TrIn("singularity-disks", "Linux LVM")
+    if c == "fd" return i18n.TrIn("singularity-disks", "Linux RAID")
+    if c == "5" || c == "05" return i18n.TrIn("singularity-disks", "Extended")
+    if c == "f" || c == "0f" return i18n.TrIn("singularity-disks", "Extended (LBA)")
+    if c == "85" return i18n.TrIn("singularity-disks", "Linux Extended")
+    if c == "7" || c == "07" return i18n.TrIn("singularity-disks", "NTFS / exFAT")
+    if c == "b" || c == "0b" return i18n.TrIn("singularity-disks", "FAT32")
+    if c == "c" || c == "0c" return i18n.TrIn("singularity-disks", "FAT32 (LBA)")
+    if c == "e" || c == "0e" return i18n.TrIn("singularity-disks", "FAT16 (LBA)")
+    if c == "ef" return i18n.TrIn("singularity-disks", "EFI System")
+    if c == "ee" return i18n.TrIn("singularity-disks", "GPT Protective")
+    return "0x" + c
+}
+
+fn FormatGptTypes() cells.List<String> {
+    return cells.TextsOf(["0fc63daf-8483-4772-8e79-3d69d8477de4", "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", "0657fd6d-a4ab-43c4-84e5-0933c84b4f4f", "933ac7e1-2eb4-4f13-b844-0e14e2aef915", "ca7d7ccb-63ed-4c53-861c-1742536059cc", "e6d6d379-f507-44c2-a23c-238f2a3df928", "a19d880f-05fc-4d3b-a006-743f0f84911e", "21686148-6449-6e6f-744e-656564454649"])
+}
+
+fn FormatDosTypes() cells.List<String> {
+    return cells.TextsOf(["0x83", "0x0c", "0x07", "0x82", "0xef", "0x8e", "0xfd", "0x05"])
+}
+
+fn FormatDuration(seconds i64) String {
+    if seconds < 60 return i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld second", "%lld seconds", values.IntOfU64(values.UlongOfI64(seconds))), format.I64(seconds))
+    const minutes = seconds / 60
+    if minutes < 60 return i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld minute", "%lld minutes", values.IntOfU64(values.UlongOfI64(minutes))), format.I64(minutes))
+    const hours = minutes / 60
+    if hours < 48 return i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld hour", "%lld hours", values.IntOfU64(values.UlongOfI64(hours))), format.I64(hours))
+    const days = hours / 24
+    if days < 730 return i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld day", "%lld days", values.IntOfU64(values.UlongOfI64(days))), format.I64(days))
+    return i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld year", "%lld years", values.IntOfU64(values.UlongOfI64(days / 365))), format.I64(days / 365))
+}
+
+fn FormatWritesLeft(written u64, percentUsed u32) u64 {
+    if percentUsed == 0 || percentUsed >= 100 return 0
+    return values.MulU64(written / u64.From(percentUsed), u64.From(values.SubU32(u32.From(100), percentUsed)))
+}
+
+fn FormatTemperature(kelvin f64) String {
+    if kelvin <= 0.0 return ""
+    return values.Fixed(kelvin - 273.15, 0) + " °C"
+}
+
+fn FormatRate(bytesPerSecond f64) String {
+    return i18n.Fill1(i18n.TrIn("singularity-disks", "%s/s"), gio.FormatSize(values.UlongOfF64(bytesPerSecond)))
+}

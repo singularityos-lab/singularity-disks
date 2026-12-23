@@ -1,0 +1,490 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+struct benchmarkChartData {
+    unit String
+    dots bool
+    xs cells.List<f64>
+    ys cells.List<f64>
+    fixedMax f64
+}
+
+struct BenchmarkChart implements cells.Handle<BenchmarkChart> {
+    native Option<sit.DrawingArea>
+    cell cells.Cell<benchmarkChartData>
+
+    fn Clone(self) BenchmarkChart { BenchmarkChart { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other BenchmarkChart) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.DrawingArea { values.Must(self.native) }
+
+    fn Unit(self) String { cells.Read(self.cell, fn(data benchmarkChartData) String { strings.Copy(data.unit) }) }
+
+    fn SetUnit(self, value String) void { self.cell.Edit(fn(&data benchmarkChartData) void capture(value) { data.unit = strings.Copy(value) }) }
+
+    fn Dots(self) bool { cells.Read(self.cell, fn(data benchmarkChartData) bool { data.dots }) }
+
+    fn SetDots(self, value bool) void { self.cell.Edit(fn(&data benchmarkChartData) void capture(value) { data.dots = value }) }
+
+    fn Xs(self) cells.List<f64> { cells.Read(self.cell, fn(data benchmarkChartData) cells.List<f64> { data.xs.Clone() }) }
+
+    fn SetXs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data benchmarkChartData) void capture(value) { data.xs = value.Clone() }) }
+
+    fn Ys(self) cells.List<f64> { cells.Read(self.cell, fn(data benchmarkChartData) cells.List<f64> { data.ys.Clone() }) }
+
+    fn SetYs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data benchmarkChartData) void capture(value) { data.ys = value.Clone() }) }
+
+    fn FixedMax(self) f64 { cells.Read(self.cell, fn(data benchmarkChartData) f64 { data.fixedMax }) }
+
+    fn SetFixedMax(self, value f64) void { self.cell.Edit(fn(&data benchmarkChartData) void capture(value) { data.fixedMax = value }) }
+
+    fn Add(self, x f64, y f64) void {
+        self.Xs().Add(x)
+        self.Ys().Add(y)
+        self.base().QueueDraw()
+    }
+
+    fn Clear(self) void {
+        self.SetXs(cells.Reals())
+        self.SetYs(cells.Reals())
+        self.base().QueueDraw()
+    }
+
+    fn Draw(self, area sit.DrawingArea, cr sit.Canvas, width i32, height i32) void {
+        const fg = self.base().GetColor()
+        var max = self.FixedMax()
+        for y in self.Ys().Items() {
+            max = numeric.Max(max, y)
+        }
+        if max <= 0.0 {
+            max = 1.0
+        }
+        const nice = numeric.Pow(10.0, numeric.Floor(numeric.Log10(max)))
+        for step in cells.RealsOf([1.0, 2.0, 2.5, 5.0, 10.0]).Items() {
+            if nice * step >= max {
+                max = nice * step
+                break
+            }
+        }
+        const layout = self.base().CreatePangoLayout("")
+        var lw = 0
+        var lh = 0
+        for i in range(0, 4 + 1, 2) {
+            layout.SetMarkup("<small>" + cells.EscapeMarkup(values.General(max * f64.From(4 - i) / 4.0, 6) + " " + self.Unit()) + "</small>")
+            var w = 0
+            var h = 0
+            const size = layout.PixelSize()
+            w = size.Width
+            h = size.Height
+            lw = numeric.MaxInt(lw, w)
+            lh = numeric.MaxInt(lh, h)
+        }
+        const left = f64.From(lw + 10)
+        const top = f64.From(lh) / 2.0 + 2.0
+        const bottom = f64.From(height) - 4.0
+        const right = f64.From(width) - 4.0
+        cr.SetLineWidth(1.0)
+        for i in range(0, 4 + 1, 1) {
+            const y2 = top + (bottom - top) * f64.From(i) / 4.0
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.28 if i == 4 else 0.10)
+            cr.MoveTo(left, numeric.Round(y2) + 0.5)
+            cr.LineTo(right, numeric.Round(y2) + 0.5)
+            cr.Stroke()
+            if i % 2 == 0 {
+                layout.SetMarkup("<small>" + cells.EscapeMarkup(values.General(max * f64.From(4 - i) / 4.0, 6) + " " + self.Unit()) + "</small>")
+                var w = 0
+                var h = 0
+                const size = layout.PixelSize()
+                w = size.Width
+                h = size.Height
+                cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.6)
+                cr.MoveTo(left - 6.0 - f64.From(w), y2 - f64.From(h) / 2.0)
+                layout.Show(cr)
+            }
+        }
+        if self.Xs().Size() == 0 return
+        const accent = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+        const parsed = sit.ParseRgba("#3584e4")
+        match parsed {
+            Some(color): { accent = color }
+            None: {}
+        }
+        discard parsed.IsSome()
+        cr.SetSourceRgba(accent.Red, accent.Green, accent.Blue, 1.0)
+        if self.Dots() {
+            for i in range(0, self.Xs().Size(), 1) {
+                const x = left + (right - left) * self.Xs().At(i)
+                const y2 = bottom - (bottom - top) * numeric.Min(1.0, self.Ys().At(i) / max)
+                cr.Arc(x, y2, 1.6, 0.0, 2.0 * numeric.Pi())
+                cr.Fill()
+            }
+            return
+        }
+        cr.SetLineWidth(2.0)
+        cr.SetLineJoin(sit.LineJoin.Round)
+        for i in range(0, self.Xs().Size(), 1) {
+            const x = left + (right - left) * self.Xs().At(i)
+            const y2 = bottom - (bottom - top) * numeric.Min(1.0, self.Ys().At(i) / max)
+            if i == 0 {
+                cr.MoveTo(x, y2)
+            } else {
+                cr.LineTo(x, y2)
+            }
+        }
+        cr.Stroke()
+    }
+}
+
+fn NoBenchmarkChart() BenchmarkChart { BenchmarkChart { native = .None cell = cells.NullCell<benchmarkChartData>() } }
+
+fn benchmarkChartFields() benchmarkChartData {
+
+    benchmarkChartData {
+        unit = ""
+        dots = false
+        xs = cells.Reals()
+        ys = cells.Reals()
+        fixedMax = 0.0
+    }
+}
+
+fn freshBenchmarkChart() BenchmarkChart {
+    const base = sit.NewDrawingArea()
+    BenchmarkChart { native = .Some(base) cell = cells.NewCell(benchmarkChartFields()) }
+}
+
+fn NewBenchmarkChart(unit String, dots bool) BenchmarkChart {
+    const made = freshBenchmarkChart()
+    made.SetUnit(strings.Copy(unit))
+    made.SetDots(dots)
+    made.base().SetSizeRequest(-1, 110)
+    made.base().SetHexpand(true)
+    made.base().AddCssClass("disks-chart")
+    const owner = made.Clone()
+    made.base().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.Draw(value1, value2, value3, value4) })
+    made
+}
+
+struct benchmarkDialogData {
+    block disks.UObject
+    rateChart BenchmarkChart
+    accessChart BenchmarkChart
+    avgRate Option<sit.Label>
+    minRate Option<sit.Label>
+    maxRate Option<sit.Label>
+    avgAccess Option<sit.Label>
+    status Option<sit.Label>
+    sampleMb Option<sit.SpinButton>
+    startButton Option<sit.Button>
+    stop i32
+    running bool
+}
+
+struct BenchmarkDialog implements cells.Handle<BenchmarkDialog> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<benchmarkDialogData>
+
+    fn Clone(self) BenchmarkDialog { BenchmarkDialog { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other BenchmarkDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+
+    fn Block(self) disks.UObject { cells.Read(self.cell, fn(data benchmarkDialogData) disks.UObject { data.block.Clone() }) }
+
+    fn SetBlock(self, value disks.UObject) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.block = value.Clone() }) }
+
+    fn RateChart(self) BenchmarkChart { cells.Read(self.cell, fn(data benchmarkDialogData) BenchmarkChart { data.rateChart.Clone() }) }
+
+    fn SetRateChart(self, value BenchmarkChart) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.rateChart = value.Clone() }) }
+
+    fn AccessChart(self) BenchmarkChart { cells.Read(self.cell, fn(data benchmarkDialogData) BenchmarkChart { data.accessChart.Clone() }) }
+
+    fn SetAccessChart(self, value BenchmarkChart) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.accessChart = value.Clone() }) }
+
+    fn AvgRate(self) sit.Label { cells.Read(self.cell, fn(data benchmarkDialogData) sit.Label { values.Must(data.avgRate) }) }
+
+    fn SetAvgRate(self, value sit.Label) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.avgRate = .Some(value) }) }
+
+    fn MinRate(self) sit.Label { cells.Read(self.cell, fn(data benchmarkDialogData) sit.Label { values.Must(data.minRate) }) }
+
+    fn SetMinRate(self, value sit.Label) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.minRate = .Some(value) }) }
+
+    fn MaxRate(self) sit.Label { cells.Read(self.cell, fn(data benchmarkDialogData) sit.Label { values.Must(data.maxRate) }) }
+
+    fn SetMaxRate(self, value sit.Label) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.maxRate = .Some(value) }) }
+
+    fn AvgAccess(self) sit.Label { cells.Read(self.cell, fn(data benchmarkDialogData) sit.Label { values.Must(data.avgAccess) }) }
+
+    fn SetAvgAccess(self, value sit.Label) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.avgAccess = .Some(value) }) }
+
+    fn Status(self) sit.Label { cells.Read(self.cell, fn(data benchmarkDialogData) sit.Label { values.Must(data.status) }) }
+
+    fn SetStatus(self, value sit.Label) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.status = .Some(value) }) }
+
+    fn SampleMb(self) sit.SpinButton { cells.Read(self.cell, fn(data benchmarkDialogData) sit.SpinButton { values.Must(data.sampleMb) }) }
+
+    fn SetSampleMb(self, value sit.SpinButton) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.sampleMb = .Some(value) }) }
+
+    fn StartButton(self) sit.Button { cells.Read(self.cell, fn(data benchmarkDialogData) sit.Button { values.Must(data.startButton) }) }
+
+    fn SetStartButton(self, value sit.Button) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.startButton = .Some(value) }) }
+
+    fn Stop(self) i32 { cells.Read(self.cell, fn(data benchmarkDialogData) i32 { data.stop }) }
+
+    fn SetStop(self, value i32) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.stop = value }) }
+
+    fn Running(self) bool { cells.Read(self.cell, fn(data benchmarkDialogData) bool { data.running }) }
+
+    fn SetRunning(self, value bool) void { self.cell.Edit(fn(&data benchmarkDialogData) void capture(value) { data.running = value }) }
+
+    fn Busy(self) bool {
+        return self.Running()
+    }
+
+    fn Stat(self, grid sit.Grid, colValue i32, title String) sit.Label {
+        const t = sit.NewLabel(title)
+        t.SetXalign(0)
+        t.AddCssClass("dim-label")
+        t.AddCssClass("caption")
+        const v = sit.NewLabel("-")
+        v.SetXalign(0)
+        v.AddCssClass("title-4")
+        grid.Attach(t, colValue, 0, 1, 1)
+        grid.Attach(v, colValue, 1, 1, 1)
+        return v
+    }
+
+    fn Run(self) void {
+        self.Status().SetLabel(i18n.TrIn("singularity-disks", "Opening the drive"))
+        const fd = self.Block().CallWithFd("OpenDevice", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString("r"), disks.EmptyOptions()]))) else fault {
+            self.Status().SetLabel(DisksWindowDescribeError(fault))
+            return
+        }
+        self.SetRunning(true)
+        self.SetStop(0)
+        self.StartButton().SetLabel(i18n.TrIn("singularity-disks", "Stop"))
+        self.StartButton().RemoveCssClass("suggested-action")
+        self.SampleMb().SetSensitive(false)
+        self.RateChart().Clear()
+        self.AccessChart().Clear()
+        const items = cells.NewList<sit.Label>(fn(value sit.Label) sit.Label { value }, fn(left sit.Label, right sit.Label) bool { false })
+        items.Add(self.AvgRate())
+        items.Add(self.MinRate())
+        items.Add(self.MaxRate())
+        items.Add(self.AvgAccess())
+        for l in items.Items() {
+            l.SetLabel("-")
+        }
+        const size = self.Block().U64(IfaceBlock(), "Size")
+        const share = size / values.UlongOfI32(BenchmarkDialogSamples())
+        const asked = values.MulU64(values.MulU64(values.UlongOfF64(self.SampleMb().GetValue()), 1000), 1000)
+        const wished = wholePages(if asked < share { asked } else { share })
+        const sample = if wished < 4096 { u64.From(4096) } else { wished }
+        const failure = self.measureRate(fd, size, sample)
+        const problem = if failure.IsNone() && self.Stop() == 0 { self.measureAccess(fd, size) } else { failure }
+        closeDescriptor(fd)
+        self.SetRunning(false)
+        self.StartButton().SetLabel(i18n.TrIn("singularity-disks", "Start"))
+        self.StartButton().AddCssClass("suggested-action")
+        self.SampleMb().SetSensitive(true)
+        if !problem.IsNone() {
+            self.Status().SetLabel(cells.OrEmpty(problem))
+        } else {
+            if self.Stop() != 0 {
+                self.Status().SetLabel(i18n.TrIn("singularity-disks", "Stopped"))
+            } else {
+                self.Status().SetLabel(i18n.TrIn("singularity-disks", "Finished"))
+            }
+        }
+    }
+
+    /// Reads samples spread over the drive; gives the problem that ended it, if any.
+    fn measureRate(self, fd i32, size u64, sample u64) Option<String> {
+        const buffer = newBlockBuffer(sample)
+        const address = buffer.address
+        var sum = 0.0
+        var lo = numeric.MaxReal()
+        var hi = 0.0
+        var count = 0
+        const gap = if size > sample { values.SubU64(size, sample) / values.UlongOfI32(BenchmarkDialogSamples() - 1) } else { u64.From(0) }
+        for i in range(0, BenchmarkDialogSamples(), 1) {
+            if self.Stop() != 0 break
+            const offset = wholePages(values.MulU64(gap, values.UlongOfI32(i)))
+            const place = values.LongOfU64(offset)
+            const read = fibers.InWorker<sampleResult>(fn() sampleResult capture(fd, address, sample, place) { readSample(fd, address, sample, place) })
+            if read.count <= 0 { return .Some(i18n.Fill1(i18n.TrIn("singularity-disks", "Reading failed: %s"), systemError(read.code))) }
+            const rate = values.RealOfI64(read.count) / (values.RealOfI64(read.micros) / 1000000.0) / 1000000.0
+            const x = if size > 0 { values.RealOfU64(offset) / values.RealOfU64(size) } else { 0.0 }
+            self.RateChart().Add(x, rate)
+            sum += rate
+            count += 1
+            if rate < lo { lo = rate }
+            if rate > hi { hi = rate }
+            self.AvgRate().SetLabel(FormatRate(sum / f64.From(count) * 1000000.0))
+            self.MinRate().SetLabel(FormatRate(lo * 1000000.0))
+            self.MaxRate().SetLabel(FormatRate(hi * 1000000.0))
+            self.Status().SetLabel(i18n.TrIn("singularity-disks", "Measuring read rate"))
+        }
+        .None
+    }
+
+    /// Reads single pages at random places; gives the problem that ended it, if any.
+    fn measureAccess(self, fd i32, size u64) Option<String> {
+        const buffer = newBlockBuffer(4096)
+        const address = buffer.address
+        var sum = 0.0
+        var count = 0
+        for i in range(0, BenchmarkDialogAccessSamples(), 1) {
+            discard i
+            if self.Stop() != 0 break
+            const offset = if size > 4096 { wholePages(randomPlace(values.SubU64(size, 4096))) } else { u64.From(0) }
+            const place = values.LongOfU64(offset)
+            const read = fibers.InWorker<sampleResult>(fn() sampleResult capture(fd, address, place) { readSample(fd, address, 4096, place) })
+            if read.count <= 0 { return .Some(i18n.Fill1(i18n.TrIn("singularity-disks", "Reading failed: %s"), systemError(read.code))) }
+            const ms = values.RealOfI64(read.micros) / 1000.0
+            const x = if size > 0 { values.RealOfU64(offset) / values.RealOfU64(size) } else { 0.0 }
+            self.AccessChart().Add(x, ms)
+            sum += ms
+            count += 1
+            self.AvgAccess().SetLabel(i18n.Fill1("%.2f ms", values.Fixed(sum / f64.From(count), 2)))
+            self.Status().SetLabel(i18n.TrIn("singularity-disks", "Measuring access time"))
+        }
+        .None
+    }
+}
+
+/// A random number below limit.
+fn randomPlace(limit u64) u64 {
+    const high = u64.From(values.RandomUint())
+    const low = u64.From(values.RandomUint())
+    (high * 4294967296 + low) % limit
+}
+
+fn NoBenchmarkDialog() BenchmarkDialog { BenchmarkDialog { native = .None cell = cells.NullCell<benchmarkDialogData>() } }
+
+fn benchmarkDialogFields() benchmarkDialogData {
+
+    benchmarkDialogData {
+        block = disks.NoUObject()
+        rateChart = NoBenchmarkChart()
+        accessChart = NoBenchmarkChart()
+        avgRate = .None
+        minRate = .None
+        maxRate = .None
+        avgAccess = .None
+        status = .None
+        sampleMb = .None
+        startButton = .None
+        stop = 0
+        running = false
+    }
+}
+
+fn freshBenchmarkDialog(app sit.Application) BenchmarkDialog {
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    BenchmarkDialog { native = .Some(base) cell = cells.NewCell(benchmarkDialogFields()) }
+}
+
+fn NewBenchmarkDialog(app DisksApp, block disks.UObject) BenchmarkDialog {
+    const made = freshBenchmarkDialog(app.Native())
+    made.base().Window.SetTransientFor(values.Must(DialogParent(app.Native(), made.base().Window)))
+    made.SetBlock(block.Clone())
+    made.base().Window.SetTitle(i18n.TrIn("singularity-disks", "Benchmark"))
+    made.base().Window.SetDefaultSize(620, -1)
+    const box = sit.NewBox(sit.Orientation.Vertical, 12)
+    box.SetMarginTop(8)
+    box.SetMarginStart(20)
+    box.SetMarginEnd(20)
+    box.SetMarginBottom(16)
+    const intro = sit.NewLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "Measures how fast %s reads data and how quickly it finds it. Nothing is written to the drive."), block.Device()))
+    intro.SetWrap(true)
+    intro.SetXalign(0)
+    intro.AddCssClass("dim-label")
+    box.Append(intro)
+    const stats = sit.NewGrid()
+    stats.SetColumnSpacing(24)
+    stats.SetRowSpacing(2)
+    stats.SetColumnHomogeneous(true)
+    made.SetAvgRate(made.Stat(stats, 0, i18n.TrIn("singularity-disks", "Average Read Rate")))
+    made.SetMinRate(made.Stat(stats, 1, i18n.TrIn("singularity-disks", "Slowest")))
+    made.SetMaxRate(made.Stat(stats, 2, i18n.TrIn("singularity-disks", "Fastest")))
+    made.SetAvgAccess(made.Stat(stats, 3, i18n.TrIn("singularity-disks", "Access Time")))
+    box.Append(stats)
+    const rateTitle = sit.NewLabel(i18n.TrIn("singularity-disks", "Read Rate Across the Drive"))
+    rateTitle.SetXalign(0)
+    rateTitle.AddCssClass("heading")
+    box.Append(rateTitle)
+    made.SetRateChart(NewBenchmarkChart("MB/s", false))
+    box.Append(made.RateChart().base())
+    const accessTitle = sit.NewLabel(i18n.TrIn("singularity-disks", "Access Time"))
+    accessTitle.SetXalign(0)
+    accessTitle.AddCssClass("heading")
+    box.Append(accessTitle)
+    made.SetAccessChart(NewBenchmarkChart("ms", true))
+    box.Append(made.AccessChart().base())
+    const actions = sit.NewBox(sit.Orientation.Horizontal, 8)
+    actions.SetMarginTop(8)
+    actions.Append(sit.NewLabel(i18n.TrIn("singularity-disks", "Sample Size")))
+    made.SetSampleMb(sit.NewSpinButtonWithRange(1.0, 1000.0, 1.0))
+    made.SampleMb().SetValue(10.0)
+    actions.Append(made.SampleMb())
+    actions.Append(sit.NewLabel("MB"))
+    made.SetStatus(sit.NewLabel(""))
+    made.Status().SetHexpand(true)
+    made.Status().SetXalign(1)
+    made.Status().SetWrap(true)
+    made.Status().AddCssClass("dim-label")
+    actions.Append(made.Status())
+    made.SetStartButton(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Start")))
+    made.StartButton().AddCssClass("suggested-action")
+    const owner2 = made.Clone()
+    discard made.StartButton().OnClicked(fn() void capture($owner2) {
+        if owner2.Running() {
+            owner2.SetStop(1)
+        } else {
+            const owner = owner2.Clone()
+            fibers.Start(fn() void capture($owner) {
+                owner.Run()
+            })
+        }
+    })
+    actions.Append(made.StartButton())
+    box.Append(actions)
+    made.base().Content.Append(box)
+    const working = made.Clone()
+    registerBusyCheck(made.base().Window, fn() bool capture($working) { working.Busy() })
+    const closing = made.Clone()
+    discard made.base().Window.OnCloseRequest(fn() bool capture($closing) {
+        closing.SetStop(1)
+        return false
+    })
+    made
+}
+
+fn BenchmarkDialogSamples() i32 { 100 }
+
+fn BenchmarkDialogAccessSamples() i32 { 1000 }
+
+/// The whole 4096 byte pages of a size.
+fn wholePages(size u64) u64 { size - size % 4096 }
+

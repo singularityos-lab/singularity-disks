@@ -1,0 +1,1953 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+struct formDialogData {
+    body Option<sit.Box>
+    errorLabel Option<sit.Label>
+    primary Option<sit.Button>
+    spinner Option<sit.Spinner>
+    cancelButton Option<sit.Button>
+    scroll Option<sit.ScrolledWindow>
+}
+
+enum formDialogSort {
+    Plain
+    FormatVolumeDialog(cells.Cell<formatVolumeDialogData>)
+    FormatDiskDialog(cells.Cell<formatDiskDialogData>)
+    CreatePartitionDialog(cells.Cell<createPartitionDialogData>)
+    EditPartitionDialog(cells.Cell<editPartitionDialogData>)
+    LabelDialog(cells.Cell<labelDialogData>)
+    UnlockDialog(cells.Cell<unlockDialogData>)
+    PassphraseDialog(cells.Cell<passphraseDialogData>)
+    ResizeDialog(cells.Cell<resizeDialogData>)
+    MountOptionsDialog(cells.Cell<mountOptionsDialogData>)
+    DriveSettingsDialog(cells.Cell<driveSettingsDialogData>)
+    AttachImageDialog(cells.Cell<attachImageDialogData>)
+}
+
+methods formDialogSort {
+    fn Clone(self) formDialogSort {
+        match self {
+            Plain: .Plain
+            FormatVolumeDialog(held): .FormatVolumeDialog(held.Clone())
+            FormatDiskDialog(held): .FormatDiskDialog(held.Clone())
+            CreatePartitionDialog(held): .CreatePartitionDialog(held.Clone())
+            EditPartitionDialog(held): .EditPartitionDialog(held.Clone())
+            LabelDialog(held): .LabelDialog(held.Clone())
+            UnlockDialog(held): .UnlockDialog(held.Clone())
+            PassphraseDialog(held): .PassphraseDialog(held.Clone())
+            ResizeDialog(held): .ResizeDialog(held.Clone())
+            MountOptionsDialog(held): .MountOptionsDialog(held.Clone())
+            DriveSettingsDialog(held): .DriveSettingsDialog(held.Clone())
+            AttachImageDialog(held): .AttachImageDialog(held.Clone())
+        }
+    }
+
+    fn asFormatVolumeDialog(self, node FormDialog) FormatVolumeDialog {
+        match self {
+            FormatVolumeDialog(held): FormatVolumeDialog { base = node.Clone() cell = held.Clone() }
+            _: NoFormatVolumeDialog()
+        }
+    }
+
+    fn isFormatVolumeDialog(self) bool {
+        match self {
+            FormatVolumeDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asFormatDiskDialog(self, node FormDialog) FormatDiskDialog {
+        match self {
+            FormatDiskDialog(held): FormatDiskDialog { base = node.Clone() cell = held.Clone() }
+            _: NoFormatDiskDialog()
+        }
+    }
+
+    fn isFormatDiskDialog(self) bool {
+        match self {
+            FormatDiskDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asCreatePartitionDialog(self, node FormDialog) CreatePartitionDialog {
+        match self {
+            CreatePartitionDialog(held): CreatePartitionDialog { base = node.Clone() cell = held.Clone() }
+            _: NoCreatePartitionDialog()
+        }
+    }
+
+    fn isCreatePartitionDialog(self) bool {
+        match self {
+            CreatePartitionDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asEditPartitionDialog(self, node FormDialog) EditPartitionDialog {
+        match self {
+            EditPartitionDialog(held): EditPartitionDialog { base = node.Clone() cell = held.Clone() }
+            _: NoEditPartitionDialog()
+        }
+    }
+
+    fn isEditPartitionDialog(self) bool {
+        match self {
+            EditPartitionDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asLabelDialog(self, node FormDialog) LabelDialog {
+        match self {
+            LabelDialog(held): LabelDialog { base = node.Clone() cell = held.Clone() }
+            _: NoLabelDialog()
+        }
+    }
+
+    fn isLabelDialog(self) bool {
+        match self {
+            LabelDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asUnlockDialog(self, node FormDialog) UnlockDialog {
+        match self {
+            UnlockDialog(held): UnlockDialog { base = node.Clone() cell = held.Clone() }
+            _: NoUnlockDialog()
+        }
+    }
+
+    fn isUnlockDialog(self) bool {
+        match self {
+            UnlockDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asPassphraseDialog(self, node FormDialog) PassphraseDialog {
+        match self {
+            PassphraseDialog(held): PassphraseDialog { base = node.Clone() cell = held.Clone() }
+            _: NoPassphraseDialog()
+        }
+    }
+
+    fn isPassphraseDialog(self) bool {
+        match self {
+            PassphraseDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asResizeDialog(self, node FormDialog) ResizeDialog {
+        match self {
+            ResizeDialog(held): ResizeDialog { base = node.Clone() cell = held.Clone() }
+            _: NoResizeDialog()
+        }
+    }
+
+    fn isResizeDialog(self) bool {
+        match self {
+            ResizeDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asMountOptionsDialog(self, node FormDialog) MountOptionsDialog {
+        match self {
+            MountOptionsDialog(held): MountOptionsDialog { base = node.Clone() cell = held.Clone() }
+            _: NoMountOptionsDialog()
+        }
+    }
+
+    fn isMountOptionsDialog(self) bool {
+        match self {
+            MountOptionsDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asDriveSettingsDialog(self, node FormDialog) DriveSettingsDialog {
+        match self {
+            DriveSettingsDialog(held): DriveSettingsDialog { base = node.Clone() cell = held.Clone() }
+            _: NoDriveSettingsDialog()
+        }
+    }
+
+    fn isDriveSettingsDialog(self) bool {
+        match self {
+            DriveSettingsDialog(_held): true
+            _: false
+        }
+    }
+
+    fn asAttachImageDialog(self, node FormDialog) AttachImageDialog {
+        match self {
+            AttachImageDialog(held): AttachImageDialog { base = node.Clone() cell = held.Clone() }
+            _: NoAttachImageDialog()
+        }
+    }
+
+    fn isAttachImageDialog(self) bool {
+        match self {
+            AttachImageDialog(_held): true
+            _: false
+        }
+    }
+}
+
+struct FormDialog implements cells.Handle<FormDialog> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<formDialogData>
+    sort formDialogSort
+
+    fn Clone(self) FormDialog { FormDialog { native = self.native cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other FormDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+
+    fn Body(self) sit.Box { cells.Read(self.cell, fn(data formDialogData) sit.Box { values.Must(data.body) }) }
+
+    fn SetBody(self, value sit.Box) void { self.cell.Edit(fn(&data formDialogData) void capture(value) { data.body = .Some(value) }) }
+
+    fn ErrorLabel(self) sit.Label { cells.Read(self.cell, fn(data formDialogData) sit.Label { values.Must(data.errorLabel) }) }
+
+    fn SetErrorLabel(self, value sit.Label) void { self.cell.Edit(fn(&data formDialogData) void capture(value) { data.errorLabel = .Some(value) }) }
+
+    fn Primary(self) sit.Button { cells.Read(self.cell, fn(data formDialogData) sit.Button { values.Must(data.primary) }) }
+
+    fn SetPrimary(self, value sit.Button) void { self.cell.Edit(fn(&data formDialogData) void capture(value) { data.primary = .Some(value) }) }
+
+    fn Spinner(self) sit.Spinner { cells.Read(self.cell, fn(data formDialogData) sit.Spinner { values.Must(data.spinner) }) }
+
+    fn SetSpinner(self, value sit.Spinner) void { self.cell.Edit(fn(&data formDialogData) void capture(value) { data.spinner = .Some(value) }) }
+
+    fn CancelButton(self) sit.Button { cells.Read(self.cell, fn(data formDialogData) sit.Button { values.Must(data.cancelButton) }) }
+
+    fn SetCancelButton(self, value sit.Button) void { self.cell.Edit(fn(&data formDialogData) void capture(value) { data.cancelButton = .Some(value) }) }
+
+    fn Scroll(self) sit.ScrolledWindow { cells.Read(self.cell, fn(data formDialogData) sit.ScrolledWindow { values.Must(data.scroll) }) }
+
+    fn SetScroll(self, value sit.ScrolledWindow) void { self.cell.Edit(fn(&data formDialogData) void capture(value) { data.scroll = .Some(value) }) }
+
+    /// Lays out the title, the scrolled form, the error and the two buttons.
+    fn build(self, app sit.Application, title String, actionValue String, destructive bool) void {
+        const made = self
+        made.base().Window.SetTitle(title)
+        made.base().Window.SetDefaultSize(520, -1)
+        made.base().Window.SetTransientFor(values.Must(DialogParent(app, made.base().Window)))
+        made.SetBody(sit.NewBox(sit.Orientation.Vertical, 12))
+        made.Body().SetMarginTop(8)
+        made.Body().SetMarginStart(20)
+        made.Body().SetMarginEnd(20)
+        made.SetScroll(sit.NewScrolledWindow())
+        const policy = made.Scroll().GetPolicy()
+        made.Scroll().SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+        made.Scroll().SetPropagateNaturalHeight(true)
+        made.Scroll().SetMaxContentHeight(520)
+        made.Scroll().SetChild(made.Body())
+        made.base().Content.Append(made.Scroll())
+        made.SetErrorLabel(sit.NewLabel(""))
+        made.ErrorLabel().AddCssClass("error")
+        made.ErrorLabel().SetWrap(true)
+        made.ErrorLabel().SetXalign(0)
+        made.ErrorLabel().SetVisible(false)
+        made.ErrorLabel().SetMarginStart(20)
+        made.ErrorLabel().SetMarginEnd(20)
+        made.ErrorLabel().SetMarginTop(8)
+        made.base().Content.Append(made.ErrorLabel())
+        const actions = sit.NewBox(sit.Orientation.Horizontal, 8)
+        actions.SetMarginTop(16)
+        actions.SetMarginBottom(16)
+        actions.SetMarginStart(20)
+        actions.SetMarginEnd(20)
+        made.SetSpinner(sit.NewSpinner())
+        made.Spinner().SetVisible(false)
+        actions.Append(made.Spinner())
+        const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+        spacer.SetHexpand(true)
+        actions.Append(spacer)
+        made.SetCancelButton(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Cancel")))
+        const owner = made.Clone()
+        discard made.CancelButton().OnClicked(fn() void capture($owner) {
+            owner.base().CloseDialog()
+        })
+        made.base().SetCancelButton(made.CancelButton())
+        made.SetPrimary(sit.NewButtonWithLabel(actionValue))
+        made.Primary().AddCssClass("destructive-action" if destructive else "suggested-action")
+        const owner2 = made.Clone()
+        discard made.Primary().OnClicked(fn() void capture($owner2) { discard owner2.Start() })
+        actions.Append(made.CancelButton())
+        actions.Append(made.Primary())
+        made.base().Content.Append(actions)
+    }
+
+    fn Row(self, label String, widget sit.WidgetRef) sit.Box {
+        const box = sit.NewBox(sit.Orientation.Horizontal, 12)
+        const l = sit.NewLabel(label)
+        l.SetXalign(0)
+        l.SetHexpand(true)
+        l.SetValign(sit.Align.Center)
+        box.Append(l)
+        widget.SetValign(sit.Align.Center)
+        box.Append(widget)
+        self.Body().Append(box)
+        return box
+    }
+
+    fn Fail(self, message String) void {
+        const nat = self.Body().Measure(sit.Orientation.Vertical, self.Scroll().GetWidth()).Natural
+        self.Scroll().SetMinContentHeight(numeric.MinInt(nat, 520))
+        self.ErrorLabel().SetLabel(message)
+        self.ErrorLabel().SetVisible(true)
+        self.Spinner().Stop()
+        self.Spinner().SetVisible(false)
+        self.Primary().SetSensitive(true)
+        self.CancelButton().SetSensitive(true)
+    }
+
+    fn Validate(self) Option<String> {
+        if self.IsAttachImageDialog() return self.AsAttachImageDialog().Validate()
+        if self.IsMountOptionsDialog() return self.AsMountOptionsDialog().Validate()
+        if self.IsResizeDialog() return self.AsResizeDialog().Validate()
+        if self.IsPassphraseDialog() return self.AsPassphraseDialog().Validate()
+        if self.IsCreatePartitionDialog() return self.AsCreatePartitionDialog().Validate()
+        if self.IsFormatVolumeDialog() return self.AsFormatVolumeDialog().Validate()
+        self.ownValidate()
+    }
+
+    fn ownValidate(self) Option<String> {
+        return .None
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        if self.IsAttachImageDialog() return self.AsAttachImageDialog().Perform()
+        if self.IsDriveSettingsDialog() return self.AsDriveSettingsDialog().Perform()
+        if self.IsMountOptionsDialog() return self.AsMountOptionsDialog().Perform()
+        if self.IsResizeDialog() return self.AsResizeDialog().Perform()
+        if self.IsPassphraseDialog() return self.AsPassphraseDialog().Perform()
+        if self.IsUnlockDialog() return self.AsUnlockDialog().Perform()
+        if self.IsLabelDialog() return self.AsLabelDialog().Perform()
+        if self.IsEditPartitionDialog() return self.AsEditPartitionDialog().Perform()
+        if self.IsCreatePartitionDialog() return self.AsCreatePartitionDialog().Perform()
+        if self.IsFormatDiskDialog() return self.AsFormatDiskDialog().Perform()
+        if self.IsFormatVolumeDialog() return self.AsFormatVolumeDialog().Perform()
+        self.ownPerform()
+    }
+
+    fn ownPerform(self) Result<bool, values.Fault> {
+        .Ok(true)
+    }
+
+    fn Start(self) void {
+        const problem = self.Validate()
+        if !problem.IsNone() {
+            self.Fail(cells.OrEmpty(problem))
+            return
+        }
+        self.ErrorLabel().SetVisible(false)
+        self.Primary().SetSensitive(false)
+        self.CancelButton().SetSensitive(false)
+        self.Spinner().SetVisible(true)
+        self.Spinner().Start()
+        const owner = self.Clone()
+        fibers.Start(fn() void capture($owner) {
+            const outcome = owner.Perform()
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = outcome else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                owner.base().CloseDialog()
+                break
+            }
+            match failure {
+                Some(e): {
+                    owner.Fail(DisksWindowDescribeError(e))
+                }
+                None: {}
+            }
+        })
+    }
+
+    fn AsFormatVolumeDialog(self) FormatVolumeDialog { self.sort.asFormatVolumeDialog(self) }
+
+    fn IsFormatVolumeDialog(self) bool { self.sort.isFormatVolumeDialog() }
+
+    fn AsFormatDiskDialog(self) FormatDiskDialog { self.sort.asFormatDiskDialog(self) }
+
+    fn IsFormatDiskDialog(self) bool { self.sort.isFormatDiskDialog() }
+
+    fn AsCreatePartitionDialog(self) CreatePartitionDialog { self.sort.asCreatePartitionDialog(self) }
+
+    fn IsCreatePartitionDialog(self) bool { self.sort.isCreatePartitionDialog() }
+
+    fn AsEditPartitionDialog(self) EditPartitionDialog { self.sort.asEditPartitionDialog(self) }
+
+    fn IsEditPartitionDialog(self) bool { self.sort.isEditPartitionDialog() }
+
+    fn AsLabelDialog(self) LabelDialog { self.sort.asLabelDialog(self) }
+
+    fn IsLabelDialog(self) bool { self.sort.isLabelDialog() }
+
+    fn AsUnlockDialog(self) UnlockDialog { self.sort.asUnlockDialog(self) }
+
+    fn IsUnlockDialog(self) bool { self.sort.isUnlockDialog() }
+
+    fn AsPassphraseDialog(self) PassphraseDialog { self.sort.asPassphraseDialog(self) }
+
+    fn IsPassphraseDialog(self) bool { self.sort.isPassphraseDialog() }
+
+    fn AsResizeDialog(self) ResizeDialog { self.sort.asResizeDialog(self) }
+
+    fn IsResizeDialog(self) bool { self.sort.isResizeDialog() }
+
+    fn AsMountOptionsDialog(self) MountOptionsDialog { self.sort.asMountOptionsDialog(self) }
+
+    fn IsMountOptionsDialog(self) bool { self.sort.isMountOptionsDialog() }
+
+    fn AsDriveSettingsDialog(self) DriveSettingsDialog { self.sort.asDriveSettingsDialog(self) }
+
+    fn IsDriveSettingsDialog(self) bool { self.sort.isDriveSettingsDialog() }
+
+    fn AsAttachImageDialog(self) AttachImageDialog { self.sort.asAttachImageDialog(self) }
+
+    fn IsAttachImageDialog(self) bool { self.sort.isAttachImageDialog() }
+}
+
+fn NoFormDialog() FormDialog { FormDialog { native = .None cell = cells.NullCell<formDialogData>() sort = .Plain } }
+
+fn formDialogFields() formDialogData {
+
+    formDialogData {
+        body = .None
+        errorLabel = .None
+        primary = .None
+        spinner = .None
+        cancelButton = .None
+        scroll = .None
+    }
+}
+
+fn freshFormDialog(app sit.Application) FormDialog {
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .Plain }
+}
+
+struct fsChooserData {
+    fsOptions cells.List<FsOption>
+    buttons cells.List<sit.CheckButton>
+    nameEntry Option<sit.Entry>
+    pass1 Option<sit.PasswordEntry>
+    pass2 Option<sit.PasswordEntry>
+    passBox Option<sit.Box>
+    changedEvent cells.Signal<bool>
+}
+
+struct FsChooser implements cells.Handle<FsChooser> {
+    native Option<sit.Box>
+    cell cells.Cell<fsChooserData>
+
+    fn Clone(self) FsChooser { FsChooser { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other FsChooser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn FsOptions(self) cells.List<FsOption> { cells.Read(self.cell, fn(data fsChooserData) cells.List<FsOption> { data.fsOptions.Clone() }) }
+
+    fn SetFsOptions(self, value cells.List<FsOption>) void { self.cell.Edit(fn(&data fsChooserData) void capture(value) { data.fsOptions = value.Clone() }) }
+
+    fn Buttons(self) cells.List<sit.CheckButton> { cells.Read(self.cell, fn(data fsChooserData) cells.List<sit.CheckButton> { data.buttons.Clone() }) }
+
+    fn SetButtons(self, value cells.List<sit.CheckButton>) void { self.cell.Edit(fn(&data fsChooserData) void capture(value) { data.buttons = value.Clone() }) }
+
+    fn NameEntry(self) sit.Entry { cells.Read(self.cell, fn(data fsChooserData) sit.Entry { values.Must(data.nameEntry) }) }
+
+    fn SetNameEntry(self, value sit.Entry) void { self.cell.Edit(fn(&data fsChooserData) void capture(value) { data.nameEntry = .Some(value) }) }
+
+    fn Pass1(self) sit.PasswordEntry { cells.Read(self.cell, fn(data fsChooserData) sit.PasswordEntry { values.Must(data.pass1) }) }
+
+    fn SetPass1(self, value sit.PasswordEntry) void { self.cell.Edit(fn(&data fsChooserData) void capture(value) { data.pass1 = .Some(value) }) }
+
+    fn Pass2(self) sit.PasswordEntry { cells.Read(self.cell, fn(data fsChooserData) sit.PasswordEntry { values.Must(data.pass2) }) }
+
+    fn SetPass2(self, value sit.PasswordEntry) void { self.cell.Edit(fn(&data fsChooserData) void capture(value) { data.pass2 = .Some(value) }) }
+
+    fn PassBox(self) sit.Box { cells.Read(self.cell, fn(data fsChooserData) sit.Box { values.Must(data.passBox) }) }
+
+    fn SetPassBox(self, value sit.Box) void { self.cell.Edit(fn(&data fsChooserData) void capture(value) { data.passBox = .Some(value) }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data fsChooserData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data fsChooserData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data fsChooserData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data fsChooserData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Sync(self) void {
+        const option = self.Selected()
+        const reveal = option.Encrypted() && !self.PassBox().GetVisible()
+        self.PassBox().SetVisible(option.Encrypted())
+        if reveal && self.base().GetMapped() {
+            const owner = self.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner) {
+                discard owner.Pass1().GrabFocus()
+                return false
+            })
+        }
+        self.NameEntry().SetSensitive(option.LabelMax() > 0)
+        if option.LabelMax() > 0 {
+            self.NameEntry().SetMaxLength(option.LabelMax())
+        }
+    }
+
+    fn Selected(self) FsOption {
+        for i in range(0, self.Buttons().Size(), 1) {
+            if self.Buttons().At(i).GetActive() return self.FsOptions().At(i)
+        }
+        return self.FsOptions().At(0)
+    }
+
+    fn VolumeName(self) String {
+        return cells.Strip(self.NameEntry().GetText())
+    }
+
+    fn Problem(self) Option<String> {
+        const option = self.Selected()
+        if option.Encrypted() {
+            if self.Pass1().GetText() == "" return .Some(i18n.TrIn("singularity-disks", "Enter a passphrase."))
+            if self.Pass1().GetText() != self.Pass2().GetText() return .Some(i18n.TrIn("singularity-disks", "The passphrases do not match."))
+        }
+        return .None
+    }
+
+    fn FormatOptions(self, erase bool) appcore.Variant {
+        const option = self.Selected()
+        var keys = cells.TextsOf(["tear-down", "update-partition-type"])
+        const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+        items.Add(appcore.VariantBoolean(true))
+        items.Add(appcore.VariantBoolean(true))
+        var valuesValue = items.Clone()
+        if self.VolumeName() != "" && option.LabelMax() > 0 {
+            keys.Add("label")
+            valuesValue.Add(appcore.VariantString(self.VolumeName()))
+        }
+        if erase {
+            keys.Add("erase")
+            valuesValue.Add(appcore.VariantString("zero"))
+        }
+        if option.FsType() == "ext4" || option.FsType() == "btrfs" || option.FsType() == "xfs" {
+            keys.Add("take-ownership")
+            valuesValue.Add(appcore.VariantBoolean(true))
+        }
+        if option.Encrypted() {
+            keys.Add("encrypt.passphrase")
+            valuesValue.Add(appcore.VariantString(self.Pass1().GetText()))
+            keys.Add("encrypt.type")
+            valuesValue.Add(appcore.VariantString("luks2"))
+        }
+        return Options(keys, valuesValue)
+    }
+}
+
+fn NoFsChooser() FsChooser { FsChooser { native = .None cell = cells.NullCell<fsChooserData>() } }
+
+fn fsChooserFields() fsChooserData {
+
+    fsChooserData {
+        fsOptions = cells.NullList<FsOption>()
+        buttons = cells.NewList<sit.CheckButton>(fn(value sit.CheckButton) sit.CheckButton { value }, fn(left sit.CheckButton, right sit.CheckButton) bool { false })
+        nameEntry = .None
+        pass1 = .None
+        pass2 = .None
+        passBox = .None
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshFsChooser() FsChooser {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    FsChooser { native = .Some(base) cell = cells.NewCell(fsChooserFields()) }
+}
+
+fn NewFsChooser(preselect String) FsChooser {
+    const made = freshFsChooser()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(10)
+    made.SetNameEntry(sit.NewEntry())
+    made.NameEntry().SetPlaceholderText(i18n.TrIn("singularity-disks", "Volume Name (optional)"))
+    const owner = made.Clone()
+    discard made.NameEntry().OnChanged(fn() void capture($owner) {
+        owner.EmitChanged()
+    })
+    made.base().Append(made.NameEntry())
+    const list = sit.NewGrid()
+    list.SetColumnSpacing(12)
+    list.SetRowSpacing(2)
+    list.SetColumnHomogeneous(true)
+    list.AddCssClass("disks-fs-list")
+    var index = 0
+    made.SetFsOptions(FormatOptions())
+    var group Option<sit.CheckButton> = .None
+    for option in made.FsOptions().Items() {
+        const check = sit.NewCheckButton()
+        const labels = sit.NewBox(sit.Orientation.Vertical, 0)
+        const title = sit.NewLabel(option.Label())
+        title.SetXalign(0)
+        const detail = sit.NewLabel(option.Detail())
+        detail.SetXalign(0)
+        detail.SetWrap(true)
+        detail.AddCssClass("dim-label")
+        detail.AddCssClass("caption")
+        labels.Append(title)
+        labels.Append(detail)
+        check.SetChild(labels)
+        if !group.IsNone() {
+            check.SetGroup(values.Must(group))
+        } else {
+            group = .Some(check)
+        }
+        check.SetActive(option.IdValue() == preselect)
+        const owner2 = made.Clone()
+        discard check.OnToggled(fn() void capture($owner2) {
+            owner2.Sync()
+            owner2.EmitChanged()
+        })
+        made.Buttons().Add(check)
+        list.Attach(check, index % 2, index / 2, 1, 1)
+        index += 1
+    }
+    made.base().Append(list)
+    made.SetPassBox(sit.NewBox(sit.Orientation.Vertical, 6))
+    made.SetPass1(sit.NewPasswordEntry())
+    made.Pass1().SetShowPeekIcon(true)
+    made.Pass1().SetPlaceholderText(i18n.TrIn("singularity-disks", "Passphrase"))
+    made.SetPass2(sit.NewPasswordEntry())
+    made.Pass2().SetShowPeekIcon(true)
+    made.Pass2().SetPlaceholderText(i18n.TrIn("singularity-disks", "Confirm Passphrase"))
+    const owner2 = made.Clone()
+    discard made.Pass1().OnChanged(fn() void capture($owner2) {
+        owner2.EmitChanged()
+    })
+    const owner3 = made.Clone()
+    discard made.Pass2().OnChanged(fn() void capture($owner3) {
+        owner3.EmitChanged()
+    })
+    const warn = sit.NewLabel(i18n.TrIn("singularity-disks", "If you lose the passphrase, the data cannot be recovered."))
+    warn.AddCssClass("dim-label")
+    warn.AddCssClass("caption")
+    warn.SetWrap(true)
+    warn.SetXalign(0)
+    made.PassBox().Append(made.Pass1())
+    made.PassBox().Append(made.Pass2())
+    made.PassBox().Append(warn)
+    made.base().Append(made.PassBox())
+    made.Sync()
+    made
+}
+
+struct formatVolumeDialogData {
+    client disks.UDisksClient
+    target disks.UObject
+    chooser FsChooser
+    erase Option<sit.Switch>
+}
+
+struct FormatVolumeDialog implements cells.Handle<FormatVolumeDialog> {
+    base FormDialog
+    cell cells.Cell<formatVolumeDialogData>
+
+    fn Clone(self) FormatVolumeDialog { FormatVolumeDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other FormatVolumeDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Client(self) disks.UDisksClient { cells.Read(self.cell, fn(data formatVolumeDialogData) disks.UDisksClient { data.client.Clone() }) }
+
+    fn SetClient(self, value disks.UDisksClient) void { self.cell.Edit(fn(&data formatVolumeDialogData) void capture(value) { data.client = value.Clone() }) }
+
+    fn Target(self) disks.UObject { cells.Read(self.cell, fn(data formatVolumeDialogData) disks.UObject { data.target.Clone() }) }
+
+    fn SetTarget(self, value disks.UObject) void { self.cell.Edit(fn(&data formatVolumeDialogData) void capture(value) { data.target = value.Clone() }) }
+
+    fn Chooser(self) FsChooser { cells.Read(self.cell, fn(data formatVolumeDialogData) FsChooser { data.chooser.Clone() }) }
+
+    fn SetChooser(self, value FsChooser) void { self.cell.Edit(fn(&data formatVolumeDialogData) void capture(value) { data.chooser = value.Clone() }) }
+
+    fn Erase(self) sit.Switch { cells.Read(self.cell, fn(data formatVolumeDialogData) sit.Switch { values.Must(data.erase) }) }
+
+    fn SetErase(self, value sit.Switch) void { self.cell.Edit(fn(&data formatVolumeDialogData) void capture(value) { data.erase = .Some(value) }) }
+
+    fn Validate(self) Option<String> {
+        return self.Chooser().Problem()
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const option = self.Chooser().Selected()
+        const opts = self.Chooser().FormatOptions(self.Erase().GetActive())
+        var missing Option<String> = .Some("")
+        var holds = option.FsType() != "empty"
+        if holds {
+            var result String = ""
+            const got = self.Client().CanFormat(option.FsType(), &result) else fault { return .Err(fault) }
+            missing = .Some(strings.Copy(result))
+            holds = !got
+        }
+        if holds {
+            return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Fill2(i18n.TrIn("singularity-disks", "Formatting as %s needs the %s program, which is not installed."), option.Label(), cells.OrEmpty(missing))))
+        }
+        const got2 = self.Target().Call(IfaceBlock(), "Format", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(option.FsType()), opts])), 2147483647) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoFormatVolumeDialog() FormatVolumeDialog { FormatVolumeDialog { base = NoFormDialog() cell = cells.NullCell<formatVolumeDialogData>() } }
+
+fn formatVolumeDialogFields() formatVolumeDialogData {
+
+    formatVolumeDialogData {
+        client = disks.NoUDisksClient()
+        target = disks.NoUObject()
+        chooser = NoFsChooser()
+        erase = .None
+    }
+}
+
+fn freshFormatVolumeDialog(app sit.Application) FormatVolumeDialog {
+    const cell0 = cells.NewCell(formatVolumeDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    FormatVolumeDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .FormatVolumeDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewFormatVolumeDialog(app DisksApp, client disks.UDisksClient, target disks.UObject) FormatVolumeDialog {
+    const made = freshFormatVolumeDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Format Volume")
+    const actionValue = i18n.TrIn("singularity-disks", "Format")
+    const destructive = true
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetClient(client.Clone())
+    made.SetTarget(target.Clone())
+    const current = target.Str(IfaceBlock(), "IdLabel")
+    made.SetChooser(NewFsChooser("vfat" if target.Str(IfaceBlock(), "IdType") == "vfat" else "ext4"))
+    made.base.Body().Append(made.Chooser().base())
+    made.SetErase(sit.NewSwitch())
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Erase Everything (Slow)"), made.Erase().AsWidget())
+    const hint = sit.NewLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "Erases %s (%s)."), (strings.Copy(current) if current != "" else target.Device()), FormatSize(target.U64(IfaceBlock(), "Size"))))
+    hint.SetWrap(true)
+    hint.SetXalign(0)
+    hint.AddCssClass("dim-label")
+    made.base.Body().Append(hint)
+    made
+}
+
+struct formatDiskDialogData {
+    disk disks.UObject
+    scheme Option<sinty.ChoiceButton>
+    erase Option<sit.Switch>
+}
+
+struct FormatDiskDialog implements cells.Handle<FormatDiskDialog> {
+    base FormDialog
+    cell cells.Cell<formatDiskDialogData>
+
+    fn Clone(self) FormatDiskDialog { FormatDiskDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other FormatDiskDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Disk(self) disks.UObject { cells.Read(self.cell, fn(data formatDiskDialogData) disks.UObject { data.disk.Clone() }) }
+
+    fn SetDisk(self, value disks.UObject) void { self.cell.Edit(fn(&data formatDiskDialogData) void capture(value) { data.disk = value.Clone() }) }
+
+    fn Scheme(self) sinty.ChoiceButton { cells.Read(self.cell, fn(data formatDiskDialogData) sinty.ChoiceButton { values.Must(data.scheme) }) }
+
+    fn SetScheme(self, value sinty.ChoiceButton) void { self.cell.Edit(fn(&data formatDiskDialogData) void capture(value) { data.scheme = .Some(value) }) }
+
+    fn Erase(self) sit.Switch { cells.Read(self.cell, fn(data formatDiskDialogData) sit.Switch { values.Must(data.erase) }) }
+
+    fn SetErase(self, value sit.Switch) void { self.cell.Edit(fn(&data formatDiskDialogData) void capture(value) { data.erase = .Some(value) }) }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const types = cells.TextsOf(["gpt", "dos", "empty"])
+        const typeValue = types.At(values.IntOfU32(self.Scheme().Selected()))
+        var keys = cells.TextsOf(["tear-down"])
+        const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+        items.Add(appcore.VariantBoolean(true))
+        var valuesValue = items.Clone()
+        if self.Erase().GetActive() {
+            keys.Add("erase")
+            valuesValue.Add(appcore.VariantString("zero"))
+        }
+        const got = self.Disk().Call(IfaceBlock(), "Format", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(typeValue), Options(keys, valuesValue)])), 2147483647) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoFormatDiskDialog() FormatDiskDialog { FormatDiskDialog { base = NoFormDialog() cell = cells.NullCell<formatDiskDialogData>() } }
+
+fn formatDiskDialogFields() formatDiskDialogData {
+
+    formatDiskDialogData {
+        disk = disks.NoUObject()
+        scheme = .None
+        erase = .None
+    }
+}
+
+fn freshFormatDiskDialog(app sit.Application) FormatDiskDialog {
+    const cell0 = cells.NewCell(formatDiskDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    FormatDiskDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .FormatDiskDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewFormatDiskDialog(app DisksApp, disk disks.UObject) FormatDiskDialog {
+    const made = freshFormatDiskDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Format Disk")
+    const actionValue = i18n.TrIn("singularity-disks", "Format")
+    const destructive = true
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetDisk(disk.Clone())
+    made.SetScheme(sinty.NewChoiceButtonFromStrings(values.PlainTexts(cells.TextsOf([i18n.TrIn("singularity-disks", "GPT (modern computers, disks over 2 TB)"), i18n.TrIn("singularity-disks", "MBR (older computers and devices)"), i18n.TrIn("singularity-disks", "No Partitioning (Empty)")]))))
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Partitioning"), made.Scheme().AsWidget())
+    made.SetErase(sit.NewSwitch())
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Erase Everything (Slow)"), made.Erase().AsWidget())
+    const hint = sit.NewLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "Erases %s (%s) and every partition."), disk.Device(), FormatSize(disk.U64(IfaceBlock(), "Size"))))
+    hint.SetWrap(true)
+    hint.SetXalign(0)
+    hint.AddCssClass("dim-label")
+    made.base.Body().Append(hint)
+    made
+}
+
+struct createPartitionDialogData {
+    client disks.UDisksClient
+    table disks.UObject
+    free Segment
+    dos bool
+    size Option<sit.SpinButton>
+    kind Option<sinty.ChoiceButton>
+    nameEntry Option<sit.Entry>
+    chooser FsChooser
+}
+
+struct CreatePartitionDialog implements cells.Handle<CreatePartitionDialog> {
+    base FormDialog
+    cell cells.Cell<createPartitionDialogData>
+
+    fn Clone(self) CreatePartitionDialog { CreatePartitionDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other CreatePartitionDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Client(self) disks.UDisksClient { cells.Read(self.cell, fn(data createPartitionDialogData) disks.UDisksClient { data.client.Clone() }) }
+
+    fn SetClient(self, value disks.UDisksClient) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.client = value.Clone() }) }
+
+    fn Table(self) disks.UObject { cells.Read(self.cell, fn(data createPartitionDialogData) disks.UObject { data.table.Clone() }) }
+
+    fn SetTable(self, value disks.UObject) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.table = value.Clone() }) }
+
+    fn Free(self) Segment { cells.Read(self.cell, fn(data createPartitionDialogData) Segment { data.free.Clone() }) }
+
+    fn SetFree(self, value Segment) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.free = value.Clone() }) }
+
+    fn Dos(self) bool { cells.Read(self.cell, fn(data createPartitionDialogData) bool { data.dos }) }
+
+    fn SetDos(self, value bool) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.dos = value }) }
+
+    fn Size(self) sit.SpinButton { cells.Read(self.cell, fn(data createPartitionDialogData) sit.SpinButton { values.Must(data.size) }) }
+
+    fn SetSize(self, value sit.SpinButton) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.size = .Some(value) }) }
+
+    fn Kind(self) Option<sinty.ChoiceButton> { cells.Read(self.cell, fn(data createPartitionDialogData) Option<sinty.ChoiceButton> { data.kind }) }
+
+    fn SetKind(self, value Option<sinty.ChoiceButton>) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.kind = value }) }
+
+    fn NameEntry(self) Option<sit.Entry> { cells.Read(self.cell, fn(data createPartitionDialogData) Option<sit.Entry> { data.nameEntry }) }
+
+    fn SetNameEntry(self, value Option<sit.Entry>) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.nameEntry = value }) }
+
+    fn Chooser(self) FsChooser { cells.Read(self.cell, fn(data createPartitionDialogData) FsChooser { data.chooser.Clone() }) }
+
+    fn SetChooser(self, value FsChooser) void { self.cell.Edit(fn(&data createPartitionDialogData) void capture(value) { data.chooser = value.Clone() }) }
+
+    fn PartType(self) String {
+        if self.Free().Logical() return "logical"
+        return "extended" if !self.Kind().IsNone() && values.Must(self.Kind()).Selected() == 1 else "primary"
+    }
+
+    fn Validate(self) Option<String> {
+        if self.PartType() == "extended" return .None
+        return self.Chooser().Problem()
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const wanted = values.MulU64(values.MulU64(values.UlongOfF64(self.Size().GetValue()), 1000), 1000)
+        const bytes u64 = if wanted < self.Free().Size() { wanted } else { self.Free().Size() }
+        const partName = cells.Strip(values.Must(self.NameEntry()).GetText()) if !self.NameEntry().IsNone() else ""
+        const typeValue = self.PartType()
+        const option = self.Chooser().Selected()
+        var chosen appcore.Variant = appcore.NoVariant()
+        if self.Dos() {
+            const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+            items.Add(appcore.VariantString(typeValue))
+            chosen = Options(cells.TextsOf(["partition-type"]), items)
+        } else {
+            chosen = disks.EmptyOptions()
+        }
+        const partOpts = chosen.Clone()
+        if typeValue == "extended" || option.FsType() == "empty" {
+            const got = self.Table().Call(IfaceTable(), "CreatePartition", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(self.Free().Offset()), appcore.VariantUint64(bytes), appcore.VariantString("0x05" if typeValue == "extended" else ""), appcore.VariantString(partName), partOpts])), 2147483647) else fault { return .Err(fault) }
+            return .Ok(true)
+        }
+        var missing Option<String> = .Some("")
+        var result String = ""
+        const got = self.Client().CanFormat(option.FsType(), &result) else fault { return .Err(fault) }
+        missing = .Some(strings.Copy(result))
+        if !got {
+            return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Fill2(i18n.TrIn("singularity-disks", "Formatting as %s needs the %s program, which is not installed."), option.Label(), cells.OrEmpty(missing))))
+        }
+        const got2 = self.Table().Call(IfaceTable(), "CreatePartitionAndFormat", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(self.Free().Offset()), appcore.VariantUint64(bytes), appcore.VariantString(""), appcore.VariantString(partName), partOpts, appcore.VariantString(option.FsType()), self.Chooser().FormatOptions(false)])), 2147483647) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoCreatePartitionDialog() CreatePartitionDialog { CreatePartitionDialog { base = NoFormDialog() cell = cells.NullCell<createPartitionDialogData>() } }
+
+fn createPartitionDialogFields() createPartitionDialogData {
+
+    createPartitionDialogData {
+        client = disks.NoUDisksClient()
+        table = disks.NoUObject()
+        free = NoSegment()
+        dos = false
+        size = .None
+        kind = .None
+        nameEntry = .None
+        chooser = NoFsChooser()
+    }
+}
+
+fn freshCreatePartitionDialog(app sit.Application) CreatePartitionDialog {
+    const cell0 = cells.NewCell(createPartitionDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    CreatePartitionDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .CreatePartitionDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewCreatePartitionDialog(app DisksApp, client disks.UDisksClient, table disks.UObject, free Segment) CreatePartitionDialog {
+    const made = freshCreatePartitionDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Create Partition")
+    const actionValue = i18n.TrIn("singularity-disks", "Create")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetClient(client.Clone())
+    made.SetTable(table.Clone())
+    made.SetFree(free.Clone())
+    made.SetDos(table.Str(IfaceTable(), "Type") == "dos")
+    const maxMb = free.Size() / values.UlongOfI32(1000 * 1000)
+    made.SetSize(sit.NewSpinButtonWithRange(1.0, numeric.Max(1.0, values.RealOfU64(maxMb)), 1.0))
+    made.Size().SetValue(values.RealOfU64(maxMb))
+    made.Size().SetDigits(0)
+    const sizeBox = sit.NewBox(sit.Orientation.Horizontal, 6)
+    sizeBox.Append(made.Size())
+    sizeBox.Append(sit.NewLabel("MB"))
+    discard made.base.Row(i18n.Fill1(i18n.TrIn("singularity-disks", "Size (up to %s)"), FormatSize(free.Size())), sizeBox.AsWidget())
+    const freeAfter = sit.NewLabel("")
+    freeAfter.AddCssClass("dim-label")
+    freeAfter.SetXalign(0)
+    const owner3 = made.Clone()
+    const free2 = free.Clone()
+    const showFree = fn() void capture($owner3, freeAfter, $free2) {
+        const used = values.MulU64(values.MulU64(values.UlongOfF64(owner3.Size().GetValue()), 1000), 1000)
+        freeAfter.SetLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "Free space after: %s"), FormatSize(values.SubU64(free2.Size(), used) if free2.Size() > used else 0)))
+    }
+    showFree()
+    discard made.Size().OnValueChanged($showFree)
+    made.base.Body().Append(freeAfter)
+    if made.Dos() && !free.Logical() {
+        made.SetKind(.Some(sinty.NewChoiceButtonFromStrings(values.PlainTexts(cells.TextsOf([i18n.TrIn("singularity-disks", "Primary"), i18n.TrIn("singularity-disks", "Extended (holds more partitions)")])))))
+        discard made.base.Row(i18n.TrIn("singularity-disks", "Partition Kind"), values.Must(made.Kind()))
+    }
+    if !made.Dos() {
+        made.SetNameEntry(.Some(sit.NewEntry()))
+        values.Must(made.NameEntry()).SetPlaceholderText(i18n.TrIn("singularity-disks", "Partition Name (optional)"))
+        values.Must(made.NameEntry()).SetMaxLength(36)
+        made.base.Body().Append(values.Must(made.NameEntry()))
+    }
+    made.SetChooser(NewFsChooser("ext4"))
+    made.base.Body().Append(made.Chooser().base())
+    if !made.Kind().IsNone() {
+        const owner4 = made.Clone()
+        discard values.Must(made.Kind()).Button.OnNotify("selected", fn() void capture($owner4) {
+            owner4.Chooser().base().SetVisible(values.Must(owner4.Kind()).Selected() == 0)
+        })
+    }
+    made
+}
+
+struct editPartitionDialogData {
+    partition disks.UObject
+    dos bool
+    currentType String
+    ids cells.List<String>
+    typeValue Option<sinty.ChoiceButton>
+    nameEntry Option<sit.Entry>
+    flags u64
+    flagChecks cells.List<sit.CheckButton>
+    flagBits cells.List<u64>
+}
+
+struct EditPartitionDialog implements cells.Handle<EditPartitionDialog> {
+    base FormDialog
+    cell cells.Cell<editPartitionDialogData>
+
+    fn Clone(self) EditPartitionDialog { EditPartitionDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other EditPartitionDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Partition(self) disks.UObject { cells.Read(self.cell, fn(data editPartitionDialogData) disks.UObject { data.partition.Clone() }) }
+
+    fn SetPartition(self, value disks.UObject) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.partition = value.Clone() }) }
+
+    fn Dos(self) bool { cells.Read(self.cell, fn(data editPartitionDialogData) bool { data.dos }) }
+
+    fn SetDos(self, value bool) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.dos = value }) }
+
+    fn CurrentType(self) String { cells.Read(self.cell, fn(data editPartitionDialogData) String { strings.Copy(data.currentType) }) }
+
+    fn SetCurrentType(self, value String) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.currentType = strings.Copy(value) }) }
+
+    fn Ids(self) cells.List<String> { cells.Read(self.cell, fn(data editPartitionDialogData) cells.List<String> { data.ids.Clone() }) }
+
+    fn SetIds(self, value cells.List<String>) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.ids = value.Clone() }) }
+
+    fn Type(self) sinty.ChoiceButton { cells.Read(self.cell, fn(data editPartitionDialogData) sinty.ChoiceButton { values.Must(data.typeValue) }) }
+
+    fn SetType(self, value sinty.ChoiceButton) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.typeValue = .Some(value) }) }
+
+    fn NameEntry(self) Option<sit.Entry> { cells.Read(self.cell, fn(data editPartitionDialogData) Option<sit.Entry> { data.nameEntry }) }
+
+    fn SetNameEntry(self, value Option<sit.Entry>) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.nameEntry = value }) }
+
+    fn Flags(self) u64 { cells.Read(self.cell, fn(data editPartitionDialogData) u64 { data.flags }) }
+
+    fn SetFlags(self, value u64) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.flags = value }) }
+
+    fn FlagChecks(self) cells.List<sit.CheckButton> { cells.Read(self.cell, fn(data editPartitionDialogData) cells.List<sit.CheckButton> { data.flagChecks.Clone() }) }
+
+    fn SetFlagChecks(self, value cells.List<sit.CheckButton>) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.flagChecks = value.Clone() }) }
+
+    fn FlagBits(self) cells.List<u64> { cells.Read(self.cell, fn(data editPartitionDialogData) cells.List<u64> { data.flagBits.Clone() }) }
+
+    fn SetFlagBits(self, value cells.List<u64>) void { self.cell.Edit(fn(&data editPartitionDialogData) void capture(value) { data.flagBits = value.Clone() }) }
+
+    fn AddFlag(self, label String, bit u64) void {
+        const check = sit.NewCheckButtonWithLabel(label)
+        check.SetActive((self.Flags() & bit) != 0)
+        self.base.Body().Append(check)
+        self.FlagChecks().Add(check)
+        self.FlagBits().Add(bit)
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const newType = self.Ids().At(values.IntOfU32(self.Type().Selected()))
+        if !EditPartitionDialogSameType(newType, self.CurrentType()) {
+            const got = self.Partition().Call(IfacePartition(), "SetType", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(newType), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        }
+        if !self.NameEntry().IsNone() && cells.Strip(values.Must(self.NameEntry()).GetText()) != self.Partition().Str(IfacePartition(), "Name") {
+            const got = self.Partition().Call(IfacePartition(), "SetName", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(cells.Strip(values.Must(self.NameEntry()).GetText())), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        }
+        var newFlags = self.Flags()
+        for i in range(0, self.FlagChecks().Size(), 1) {
+            if self.FlagChecks().At(i).GetActive() {
+                newFlags = newFlags | self.FlagBits().At(i)
+            } else {
+                newFlags = newFlags & (~self.FlagBits().At(i))
+            }
+        }
+        if newFlags != self.Flags() {
+            const got = self.Partition().Call(IfacePartition(), "SetFlags", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(newFlags), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        }
+        .Ok(true)
+    }
+}
+
+fn NoEditPartitionDialog() EditPartitionDialog { EditPartitionDialog { base = NoFormDialog() cell = cells.NullCell<editPartitionDialogData>() } }
+
+fn editPartitionDialogFields() editPartitionDialogData {
+
+    editPartitionDialogData {
+        partition = disks.NoUObject()
+        dos = false
+        currentType = ""
+        ids = cells.Texts()
+        typeValue = .None
+        nameEntry = .None
+        flags = 0
+        flagChecks = cells.NewList<sit.CheckButton>(fn(value sit.CheckButton) sit.CheckButton { value }, fn(left sit.CheckButton, right sit.CheckButton) bool { false })
+        flagBits = cells.NewList<u64>(fn(value u64) u64 { value }, fn(left u64, right u64) bool { left == right })
+    }
+}
+
+fn freshEditPartitionDialog(app sit.Application) EditPartitionDialog {
+    const cell0 = cells.NewCell(editPartitionDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    EditPartitionDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .EditPartitionDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewEditPartitionDialog(app DisksApp, table disks.UObject, partition disks.UObject) EditPartitionDialog {
+    const made = freshEditPartitionDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Edit Partition")
+    const actionValue = i18n.TrIn("singularity-disks", "Save")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetPartition(partition.Clone())
+    made.SetDos(table.Str(IfaceTable(), "Type") == "dos")
+    made.SetCurrentType(partition.Str(IfacePartition(), "Type"))
+    made.SetIds(FormatDosTypes() if made.Dos() else FormatGptTypes())
+    var names = cells.Texts()
+    var found = false
+    for id in made.Ids().Items() {
+        names.Add(FormatDosTypeName(id) if made.Dos() else FormatGptTypeName(id))
+        if EditPartitionDialogSameType(id, made.CurrentType()) {
+            found = true
+        }
+    }
+    if !found && made.CurrentType() != "" {
+        made.Ids().Add(made.CurrentType())
+        names.Add(FormatDosTypeName(made.CurrentType()) if made.Dos() else FormatGptTypeName(made.CurrentType()))
+    }
+    made.SetType(sinty.NewChoiceButtonFromStrings(values.PlainTexts(names)))
+    var i = 0
+    while i < made.Ids().Size() {
+        if EditPartitionDialogSameType(made.Ids().At(i), made.CurrentType()) {
+            made.Type().SetSelected(values.UintOfI32(i))
+        }
+        i += 1
+    }
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Type"), made.Type().AsWidget())
+    if !made.Dos() {
+        made.SetNameEntry(.Some(sit.NewEntry()))
+        values.Must(made.NameEntry()).SetText(partition.Str(IfacePartition(), "Name"))
+        values.Must(made.NameEntry()).SetPlaceholderText(i18n.TrIn("singularity-disks", "Partition Name"))
+        values.Must(made.NameEntry()).SetMaxLength(36)
+        discard made.base.Row(i18n.TrIn("singularity-disks", "Name"), values.Must(made.NameEntry()))
+    }
+    made.SetFlags(partition.U64(IfacePartition(), "Flags"))
+    if made.Dos() {
+        made.AddFlag(i18n.TrIn("singularity-disks", "Bootable"), 0x80)
+    } else {
+        made.AddFlag(i18n.TrIn("singularity-disks", "System Partition"), 1)
+        made.AddFlag(i18n.TrIn("singularity-disks", "Hide from Firmware"), 2)
+        made.AddFlag(i18n.TrIn("singularity-disks", "Legacy BIOS Bootable"), 4)
+    }
+    made
+}
+
+fn EditPartitionDialogSameType(a String, b String) bool {
+    var x = values.Down(a)
+    var y = values.Down(b)
+    if strings.StartsWith(x, "0x") {
+        x = cells.Substring(x, 2, -1)
+    }
+    if strings.StartsWith(y, "0x") {
+        y = cells.Substring(y, 2, -1)
+    }
+    while cells.Length(x) > 1 && strings.StartsWith(x, "0") {
+        x = cells.Substring(x, 1, -1)
+    }
+    while cells.Length(y) > 1 && strings.StartsWith(y, "0") {
+        y = cells.Substring(y, 1, -1)
+    }
+    return x == y
+}
+
+struct labelDialogData {
+    fs disks.UObject
+    entry Option<sit.Entry>
+}
+
+struct LabelDialog implements cells.Handle<LabelDialog> {
+    base FormDialog
+    cell cells.Cell<labelDialogData>
+
+    fn Clone(self) LabelDialog { LabelDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other LabelDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fs(self) disks.UObject { cells.Read(self.cell, fn(data labelDialogData) disks.UObject { data.fs.Clone() }) }
+
+    fn SetFs(self, value disks.UObject) void { self.cell.Edit(fn(&data labelDialogData) void capture(value) { data.fs = value.Clone() }) }
+
+    fn Entry(self) sit.Entry { cells.Read(self.cell, fn(data labelDialogData) sit.Entry { values.Must(data.entry) }) }
+
+    fn SetEntry(self, value sit.Entry) void { self.cell.Edit(fn(&data labelDialogData) void capture(value) { data.entry = .Some(value) }) }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const got = self.Fs().Call(IfaceFilesystem(), "SetLabel", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(cells.Strip(self.Entry().GetText())), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoLabelDialog() LabelDialog { LabelDialog { base = NoFormDialog() cell = cells.NullCell<labelDialogData>() } }
+
+fn labelDialogFields() labelDialogData {
+
+    labelDialogData {
+        fs = disks.NoUObject()
+        entry = .None
+    }
+}
+
+fn freshLabelDialog(app sit.Application) LabelDialog {
+    const cell0 = cells.NewCell(labelDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    LabelDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .LabelDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewLabelDialog(app DisksApp, fs disks.UObject) LabelDialog {
+    const made = freshLabelDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Rename Filesystem")
+    const actionValue = i18n.TrIn("singularity-disks", "Rename")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetFs(fs.Clone())
+    made.SetEntry(sit.NewEntry())
+    made.Entry().SetText(fs.Str(IfaceBlock(), "IdLabel"))
+    made.Entry().SetPlaceholderText(i18n.TrIn("singularity-disks", "Volume Name"))
+    made.Entry().SetHexpand(true)
+    made.base.Body().Append(made.Entry())
+    const owner3 = made.Clone()
+    discard made.Entry().OnActivate(fn() void capture($owner3) {
+        discard owner3.base.Primary().Activate()
+    })
+    const owner4 = made.Clone()
+    discard made.base.base().Window.OnMap(fn() void capture($owner4) {
+        discard owner4.Entry().GrabFocus()
+        owner4.Entry().SelectRegion(0, -1)
+    })
+    made
+}
+
+struct unlockDialogData {
+    encrypted disks.UObject
+    pass Option<sit.PasswordEntry>
+}
+
+struct UnlockDialog implements cells.Handle<UnlockDialog> {
+    base FormDialog
+    cell cells.Cell<unlockDialogData>
+
+    fn Clone(self) UnlockDialog { UnlockDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other UnlockDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Encrypted(self) disks.UObject { cells.Read(self.cell, fn(data unlockDialogData) disks.UObject { data.encrypted.Clone() }) }
+
+    fn SetEncrypted(self, value disks.UObject) void { self.cell.Edit(fn(&data unlockDialogData) void capture(value) { data.encrypted = value.Clone() }) }
+
+    fn Pass(self) sit.PasswordEntry { cells.Read(self.cell, fn(data unlockDialogData) sit.PasswordEntry { values.Must(data.pass) }) }
+
+    fn SetPass(self, value sit.PasswordEntry) void { self.cell.Edit(fn(&data unlockDialogData) void capture(value) { data.pass = .Some(value) }) }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const got = self.Encrypted().Call(IfaceEncrypted(), "Unlock", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(self.Pass().GetText()), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoUnlockDialog() UnlockDialog { UnlockDialog { base = NoFormDialog() cell = cells.NullCell<unlockDialogData>() } }
+
+fn unlockDialogFields() unlockDialogData {
+
+    unlockDialogData {
+        encrypted = disks.NoUObject()
+        pass = .None
+    }
+}
+
+fn freshUnlockDialog(app sit.Application) UnlockDialog {
+    const cell0 = cells.NewCell(unlockDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    UnlockDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .UnlockDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewUnlockDialog(app DisksApp, encrypted disks.UObject) UnlockDialog {
+    const made = freshUnlockDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Unlock Volume")
+    const actionValue = i18n.TrIn("singularity-disks", "Unlock")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetEncrypted(encrypted.Clone())
+    const hint = sit.NewLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "Enter the passphrase for %s."), encrypted.Device()))
+    hint.SetXalign(0)
+    hint.SetWrap(true)
+    made.base.Body().Append(hint)
+    made.SetPass(sit.NewPasswordEntry())
+    made.Pass().SetShowPeekIcon(true)
+    made.Pass().SetPlaceholderText(i18n.TrIn("singularity-disks", "Passphrase"))
+    made.base.Body().Append(made.Pass())
+    const owner3 = made.Clone()
+    discard made.Pass().OnActivate(fn() void capture($owner3) {
+        discard owner3.base.Primary().Activate()
+    })
+    const owner4 = made.Clone()
+    discard made.base.base().Window.OnMap(fn() void capture($owner4) {
+        discard owner4.Pass().GrabFocus()
+    })
+    made
+}
+
+struct passphraseDialogData {
+    encrypted disks.UObject
+    current Option<sit.PasswordEntry>
+    p1 Option<sit.PasswordEntry>
+    p2 Option<sit.PasswordEntry>
+}
+
+struct PassphraseDialog implements cells.Handle<PassphraseDialog> {
+    base FormDialog
+    cell cells.Cell<passphraseDialogData>
+
+    fn Clone(self) PassphraseDialog { PassphraseDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other PassphraseDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Encrypted(self) disks.UObject { cells.Read(self.cell, fn(data passphraseDialogData) disks.UObject { data.encrypted.Clone() }) }
+
+    fn SetEncrypted(self, value disks.UObject) void { self.cell.Edit(fn(&data passphraseDialogData) void capture(value) { data.encrypted = value.Clone() }) }
+
+    fn Current(self) sit.PasswordEntry { cells.Read(self.cell, fn(data passphraseDialogData) sit.PasswordEntry { values.Must(data.current) }) }
+
+    fn SetCurrent(self, value sit.PasswordEntry) void { self.cell.Edit(fn(&data passphraseDialogData) void capture(value) { data.current = .Some(value) }) }
+
+    fn P1(self) sit.PasswordEntry { cells.Read(self.cell, fn(data passphraseDialogData) sit.PasswordEntry { values.Must(data.p1) }) }
+
+    fn SetP1(self, value sit.PasswordEntry) void { self.cell.Edit(fn(&data passphraseDialogData) void capture(value) { data.p1 = .Some(value) }) }
+
+    fn P2(self) sit.PasswordEntry { cells.Read(self.cell, fn(data passphraseDialogData) sit.PasswordEntry { values.Must(data.p2) }) }
+
+    fn SetP2(self, value sit.PasswordEntry) void { self.cell.Edit(fn(&data passphraseDialogData) void capture(value) { data.p2 = .Some(value) }) }
+
+    fn Validate(self) Option<String> {
+        if self.P1().GetText() == "" return .Some(i18n.TrIn("singularity-disks", "Enter a new passphrase."))
+        if self.P1().GetText() != self.P2().GetText() return .Some(i18n.TrIn("singularity-disks", "The new passphrases do not match."))
+        return .None
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const got = self.Encrypted().Call(IfaceEncrypted(), "ChangePassphrase", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(self.Current().GetText()), appcore.VariantString(self.P1().GetText()), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoPassphraseDialog() PassphraseDialog { PassphraseDialog { base = NoFormDialog() cell = cells.NullCell<passphraseDialogData>() } }
+
+fn passphraseDialogFields() passphraseDialogData {
+
+    passphraseDialogData {
+        encrypted = disks.NoUObject()
+        current = .None
+        p1 = .None
+        p2 = .None
+    }
+}
+
+fn freshPassphraseDialog(app sit.Application) PassphraseDialog {
+    const cell0 = cells.NewCell(passphraseDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    PassphraseDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .PassphraseDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewPassphraseDialog(app DisksApp, encrypted disks.UObject) PassphraseDialog {
+    const made = freshPassphraseDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Change Passphrase")
+    const actionValue = i18n.TrIn("singularity-disks", "Change")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetEncrypted(encrypted.Clone())
+    made.SetCurrent(sit.NewPasswordEntry())
+    made.Current().SetShowPeekIcon(true)
+    made.Current().SetPlaceholderText(i18n.TrIn("singularity-disks", "Current Passphrase"))
+    made.SetP1(sit.NewPasswordEntry())
+    made.P1().SetShowPeekIcon(true)
+    made.P1().SetPlaceholderText(i18n.TrIn("singularity-disks", "New Passphrase"))
+    made.SetP2(sit.NewPasswordEntry())
+    made.P2().SetShowPeekIcon(true)
+    made.P2().SetPlaceholderText(i18n.TrIn("singularity-disks", "Confirm New Passphrase"))
+    made.base.Body().Append(made.Current())
+    made.base.Body().Append(made.P1())
+    made.base.Body().Append(made.P2())
+    made
+}
+
+struct resizeDialogData {
+    partition disks.UObject
+    current u64
+    size Option<sit.SpinButton>
+    canShrink bool
+    canGrow bool
+}
+
+struct ResizeDialog implements cells.Handle<ResizeDialog> {
+    base FormDialog
+    cell cells.Cell<resizeDialogData>
+
+    fn Clone(self) ResizeDialog { ResizeDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ResizeDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Partition(self) disks.UObject { cells.Read(self.cell, fn(data resizeDialogData) disks.UObject { data.partition.Clone() }) }
+
+    fn SetPartition(self, value disks.UObject) void { self.cell.Edit(fn(&data resizeDialogData) void capture(value) { data.partition = value.Clone() }) }
+
+    fn Current(self) u64 { cells.Read(self.cell, fn(data resizeDialogData) u64 { data.current }) }
+
+    fn SetCurrent(self, value u64) void { self.cell.Edit(fn(&data resizeDialogData) void capture(value) { data.current = value }) }
+
+    fn Size(self) sit.SpinButton { cells.Read(self.cell, fn(data resizeDialogData) sit.SpinButton { values.Must(data.size) }) }
+
+    fn SetSize(self, value sit.SpinButton) void { self.cell.Edit(fn(&data resizeDialogData) void capture(value) { data.size = .Some(value) }) }
+
+    fn CanShrink(self) bool { cells.Read(self.cell, fn(data resizeDialogData) bool { data.canShrink }) }
+
+    fn SetCanShrink(self, value bool) void { self.cell.Edit(fn(&data resizeDialogData) void capture(value) { data.canShrink = value }) }
+
+    fn CanGrow(self) bool { cells.Read(self.cell, fn(data resizeDialogData) bool { data.canGrow }) }
+
+    fn SetCanGrow(self, value bool) void { self.cell.Edit(fn(&data resizeDialogData) void capture(value) { data.canGrow = value }) }
+
+    fn CheckModes(self, client disks.UDisksClient, fsType String, info sit.Label) void {
+        info.SetLabel(i18n.TrIn("singularity-disks", "Shrinking requires free space inside the filesystem. Back up first."))
+        if fsType == "crypto_LUKS" {
+            self.SetCanShrink(false)
+            info.SetLabel(i18n.TrIn("singularity-disks", "Encrypted partitions can only grow. Unlock the volume afterwards to use the new space."))
+            return
+        }
+        if fsType == "" {
+            info.SetLabel(i18n.TrIn("singularity-disks", "Only the partition is resized."))
+            return
+        }
+        const manager = client.Lookup(.Some("/org/freedesktop/UDisks2/Manager"))
+        if manager.IsNull() return
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = manager.Call(IfaceManager(), "CanResize", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(fsType)])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const reply = got.Clone()
+            var available = false
+            var mode u64 = 0
+            var missing Option<String> = .Some("")
+            if !available {
+                self.SetCanGrow(false)
+                self.SetCanShrink(self.CanGrow())
+                self.base.Primary().SetSensitive(false)
+                info.SetLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "Resizing %s needs the %s program."), FormatFilesystemName(fsType, ""), cells.OrEmpty(missing)) if !cells.IsText(missing, "") else i18n.Fill1(i18n.TrIn("singularity-disks", "%s cannot be resized."), FormatFilesystemName(fsType, "")))
+                return
+            }
+            const mounted = self.Partition().Has(IfaceFilesystem()) && self.Partition().MountPoints().Size() > 0
+            self.SetCanShrink((mode & values.UlongOfI32(8 if mounted else 2)) != 0)
+            self.SetCanGrow((mode & values.UlongOfI32(16 if mounted else 4)) != 0)
+            if !self.CanShrink() && !self.CanGrow() {
+                self.base.Primary().SetSensitive(false)
+                info.SetLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "Unmount %s to resize it."), FormatFilesystemName(fsType, "")))
+            } else {
+                if !self.CanShrink() {
+                    info.SetLabel(i18n.TrIn("singularity-disks", "Unmount to shrink. Mounted volumes can only grow.") if mounted && (mode & 2) != 0 else i18n.Fill1(i18n.TrIn("singularity-disks", "%s can only grow."), FormatFilesystemName(fsType, "")))
+                }
+            }
+            break
+        }
+    }
+
+    fn Validate(self) Option<String> {
+        const target = values.UlongOfF64(self.Size().GetValue() * 1000.0 * 1000.0)
+        if target < self.Current() && !self.CanShrink() return .Some(i18n.TrIn("singularity-disks", "This filesystem cannot be made smaller."))
+        if target > self.Current() && !self.CanGrow() return .Some(i18n.TrIn("singularity-disks", "This filesystem cannot be made larger."))
+        return .None
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const target = values.UlongOfF64(self.Size().GetValue() * 1000.0 * 1000.0)
+        const hasFs = self.Partition().Has(IfaceFilesystem())
+        if target < self.Current() {
+            if hasFs {
+                const got = self.Partition().Call(IfaceFilesystem(), "Resize", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(target), disks.EmptyOptions()])), 2147483647) else fault { return .Err(fault) }
+            }
+            const got = self.Partition().Call(IfacePartition(), "Resize", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(target), disks.EmptyOptions()])), 2147483647) else fault { return .Err(fault) }
+        } else {
+            const got = self.Partition().Call(IfacePartition(), "Resize", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(target), disks.EmptyOptions()])), 2147483647) else fault { return .Err(fault) }
+            if hasFs {
+                const got2 = self.Partition().Call(IfaceFilesystem(), "Resize", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantUint64(0), disks.EmptyOptions()])), 2147483647) else fault { return .Err(fault) }
+            }
+        }
+        .Ok(true)
+    }
+}
+
+fn NoResizeDialog() ResizeDialog { ResizeDialog { base = NoFormDialog() cell = cells.NullCell<resizeDialogData>() } }
+
+fn resizeDialogFields() resizeDialogData {
+
+    resizeDialogData {
+        partition = disks.NoUObject()
+        current = 0
+        size = .None
+        canShrink = true
+        canGrow = true
+    }
+}
+
+fn freshResizeDialog(app sit.Application) ResizeDialog {
+    const cell0 = cells.NewCell(resizeDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    ResizeDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .ResizeDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewResizeDialog(app DisksApp, client disks.UDisksClient, partition disks.UObject, maxSize u64) ResizeDialog {
+    const made = freshResizeDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Resize")
+    const actionValue = i18n.TrIn("singularity-disks", "Resize")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetPartition(partition.Clone())
+    made.SetCurrent(partition.U64(IfacePartition(), "Size"))
+    const fsType = partition.Str(IfaceBlock(), "IdType")
+    const info = sit.NewLabel("")
+    info.SetWrap(true)
+    info.SetXalign(0)
+    info.AddCssClass("dim-label")
+    made.base.Body().Append(info)
+    made.SetSize(sit.NewSpinButtonWithRange(1.0, values.RealOfU64(maxSize) / (1000.0 * 1000.0), 1.0))
+    made.Size().SetValue(values.RealOfU64(made.Current()) / (1000.0 * 1000.0))
+    const box = sit.NewBox(sit.Orientation.Horizontal, 6)
+    box.Append(made.Size())
+    box.Append(sit.NewLabel("MB"))
+    discard made.base.Row(i18n.Fill1(i18n.TrIn("singularity-disks", "New Size (up to %s)"), FormatSize(maxSize)), box.AsWidget())
+    const owner3 = made.Clone()
+    const client2 = client.Clone()
+    const fsType2 = strings.Copy(fsType)
+    fibers.Start(fn() void capture($owner3, $client2, $fsType2, info) {
+        owner3.CheckModes(client2, fsType2, info)
+    })
+    made
+}
+
+struct mountOptionsDialogData {
+    fs disks.UObject
+    existing appcore.Variant
+    mountAtStart Option<sit.Switch>
+    dirEntry Option<sit.Entry>
+    optsEntry Option<sit.Entry>
+}
+
+struct MountOptionsDialog implements cells.Handle<MountOptionsDialog> {
+    base FormDialog
+    cell cells.Cell<mountOptionsDialogData>
+
+    fn Clone(self) MountOptionsDialog { MountOptionsDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other MountOptionsDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fs(self) disks.UObject { cells.Read(self.cell, fn(data mountOptionsDialogData) disks.UObject { data.fs.Clone() }) }
+
+    fn SetFs(self, value disks.UObject) void { self.cell.Edit(fn(&data mountOptionsDialogData) void capture(value) { data.fs = value.Clone() }) }
+
+    fn Existing(self) appcore.Variant { cells.Read(self.cell, fn(data mountOptionsDialogData) appcore.Variant { data.existing.Clone() }) }
+
+    fn SetExisting(self, value appcore.Variant) void { self.cell.Edit(fn(&data mountOptionsDialogData) void capture(value) { data.existing = value.Clone() }) }
+
+    fn MountAtStart(self) sit.Switch { cells.Read(self.cell, fn(data mountOptionsDialogData) sit.Switch { values.Must(data.mountAtStart) }) }
+
+    fn SetMountAtStart(self, value sit.Switch) void { self.cell.Edit(fn(&data mountOptionsDialogData) void capture(value) { data.mountAtStart = .Some(value) }) }
+
+    fn DirEntry(self) sit.Entry { cells.Read(self.cell, fn(data mountOptionsDialogData) sit.Entry { values.Must(data.dirEntry) }) }
+
+    fn SetDirEntry(self, value sit.Entry) void { self.cell.Edit(fn(&data mountOptionsDialogData) void capture(value) { data.dirEntry = .Some(value) }) }
+
+    fn OptsEntry(self) sit.Entry { cells.Read(self.cell, fn(data mountOptionsDialogData) sit.Entry { values.Must(data.optsEntry) }) }
+
+    fn SetOptsEntry(self, value sit.Entry) void { self.cell.Edit(fn(&data mountOptionsDialogData) void capture(value) { data.optsEntry = .Some(value) }) }
+
+    fn Sync(self) void {
+        self.DirEntry().SetSensitive(self.MountAtStart().GetActive())
+        self.OptsEntry().SetSensitive(self.MountAtStart().GetActive())
+    }
+
+    fn Validate(self) Option<String> {
+        if self.MountAtStart().GetActive() && !strings.StartsWith(cells.Strip(self.DirEntry().GetText()), "/") return .Some(i18n.TrIn("singularity-disks", "The mount point must be an absolute path."))
+        return .None
+    }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const uuid = self.Fs().Str(IfaceBlock(), "IdUUID")
+        const builder = appcore.NewVariantBuilder("a{sv}")
+        const typed = cells.Strip(self.OptsEntry().GetText())
+        const options = if typed != "" { strings.Copy(typed) } else { "defaults" }
+        builder.AddEntry(appcore.VariantString("fsname"), appcore.VariantVariant(disks.ByteString("UUID=" + uuid if uuid != "" else self.Fs().Device())))
+        builder.AddEntry(appcore.VariantString("dir"), appcore.VariantVariant(disks.ByteString(cells.Strip(self.DirEntry().GetText()))))
+        builder.AddEntry(appcore.VariantString("type"), appcore.VariantVariant(disks.ByteString(self.Fs().Str(IfaceBlock(), "IdType"))))
+        builder.AddEntry(appcore.VariantString("opts"), appcore.VariantVariant(disks.ByteString(options)))
+        builder.AddEntry(appcore.VariantString("freq"), appcore.VariantVariant(appcore.VariantInt32(0)))
+        builder.AddEntry(appcore.VariantString("passno"), appcore.VariantVariant(appcore.VariantInt32(0)))
+        const item = appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString("fstab"), builder.End()]))
+        if !self.MountAtStart().GetActive() {
+            if !self.Existing().IsNull() {
+                const got = self.Fs().Call(IfaceBlock(), "RemoveConfigurationItem", appcore.VariantTuple(appcore.VariantsOf([self.Existing(), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+            }
+            return .Ok(true)
+        }
+        if !self.Existing().IsNull() {
+            const got = self.Fs().Call(IfaceBlock(), "UpdateConfigurationItem", appcore.VariantTuple(appcore.VariantsOf([self.Existing(), item, disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        } else {
+            const got = self.Fs().Call(IfaceBlock(), "AddConfigurationItem", appcore.VariantTuple(appcore.VariantsOf([item, disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        }
+        .Ok(true)
+    }
+}
+
+fn NoMountOptionsDialog() MountOptionsDialog { MountOptionsDialog { base = NoFormDialog() cell = cells.NullCell<mountOptionsDialogData>() } }
+
+fn mountOptionsDialogFields() mountOptionsDialogData {
+
+    mountOptionsDialogData {
+        fs = disks.NoUObject()
+        existing = appcore.NoVariant()
+        mountAtStart = .None
+        dirEntry = .None
+        optsEntry = .None
+    }
+}
+
+fn freshMountOptionsDialog(app sit.Application) MountOptionsDialog {
+    const cell0 = cells.NewCell(mountOptionsDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    MountOptionsDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .MountOptionsDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewMountOptionsDialog(app DisksApp, fs disks.UObject) MountOptionsDialog {
+    const made = freshMountOptionsDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Mount Options")
+    const actionValue = i18n.TrIn("singularity-disks", "Save")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetFs(fs.Clone())
+    const config = fs.Prop(IfaceBlock(), "Configuration")
+    if !config.IsNull() {
+        var i u64 = 0
+        while i < values.UlongOfI32(config.NChildren()) {
+            const item = config.GetChildValue(values.IntOfU64(i))
+            if item.GetChildValue(0).GetString() == "fstab" {
+                made.SetExisting(item.Clone())
+            }
+            i = values.AddU64(i, 1)
+        }
+    }
+    var dir = ""
+    var opts = "defaults,nofail"
+    const uuid = fs.Str(IfaceBlock(), "IdUUID")
+    if !made.Existing().IsNull() {
+        const dict = made.Existing().GetChildValue(1)
+        const d = dict.LookupValue("dir", "")
+        if !d.IsNull() {
+            dir = disks.UObjectBytestring(d)
+        }
+        const o = dict.LookupValue("opts", "")
+        if !o.IsNull() {
+            opts = disks.UObjectBytestring(o)
+        }
+    } else {
+        const label = fs.Str(IfaceBlock(), "IdLabel")
+        dir = "/mnt/" + (values.Replaced(label, " ", "_") if label != "" else (strings.Copy(uuid) if uuid != "" else "disk"))
+    }
+    made.SetMountAtStart(sit.NewSwitch())
+    made.MountAtStart().SetActive(!made.Existing().IsNull())
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Mount at Startup"), made.MountAtStart().AsWidget())
+    made.SetDirEntry(sit.NewEntry())
+    made.DirEntry().SetText(dir)
+    made.DirEntry().SetHexpand(true)
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Mount Point"), made.DirEntry().AsWidget())
+    made.SetOptsEntry(sit.NewEntry())
+    made.OptsEntry().SetText(opts)
+    made.OptsEntry().SetHexpand(true)
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Options"), made.OptsEntry().AsWidget())
+    const hint = sit.NewLabel(i18n.TrIn("singularity-disks", "Stored in /etc/fstab. \"nofail\" keeps the computer starting when the disk is missing."))
+    hint.SetWrap(true)
+    hint.SetXalign(0)
+    hint.AddCssClass("dim-label")
+    hint.AddCssClass("caption")
+    made.base.Body().Append(hint)
+    const owner3 = made.Clone()
+    discard made.MountAtStart().OnNotify("active", fn() void capture($owner3) { discard owner3.Sync() })
+    made.Sync()
+    made
+}
+
+struct driveSettingsDialogData {
+    drive disks.UObject
+    standbyDrop Option<sinty.ChoiceButton>
+    cacheSwitch Option<sit.Switch>
+    cacheKnown bool
+}
+
+struct DriveSettingsDialog implements cells.Handle<DriveSettingsDialog> {
+    base FormDialog
+    cell cells.Cell<driveSettingsDialogData>
+
+    fn Clone(self) DriveSettingsDialog { DriveSettingsDialog { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other DriveSettingsDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Drive(self) disks.UObject { cells.Read(self.cell, fn(data driveSettingsDialogData) disks.UObject { data.drive.Clone() }) }
+
+    fn SetDrive(self, value disks.UObject) void { self.cell.Edit(fn(&data driveSettingsDialogData) void capture(value) { data.drive = value.Clone() }) }
+
+    fn StandbyDrop(self) sinty.ChoiceButton { cells.Read(self.cell, fn(data driveSettingsDialogData) sinty.ChoiceButton { values.Must(data.standbyDrop) }) }
+
+    fn SetStandbyDrop(self, value sinty.ChoiceButton) void { self.cell.Edit(fn(&data driveSettingsDialogData) void capture(value) { data.standbyDrop = .Some(value) }) }
+
+    fn CacheSwitch(self) sit.Switch { cells.Read(self.cell, fn(data driveSettingsDialogData) sit.Switch { values.Must(data.cacheSwitch) }) }
+
+    fn SetCacheSwitch(self, value sit.Switch) void { self.cell.Edit(fn(&data driveSettingsDialogData) void capture(value) { data.cacheSwitch = .Some(value) }) }
+
+    fn CacheKnown(self) bool { cells.Read(self.cell, fn(data driveSettingsDialogData) bool { data.cacheKnown }) }
+
+    fn SetCacheKnown(self, value bool) void { self.cell.Edit(fn(&data driveSettingsDialogData) void capture(value) { data.cacheKnown = value }) }
+
+    fn Perform(self) Result<bool, values.Fault> {
+        const builder = appcore.NewVariantBuilder("a{sv}")
+        if self.StandbyDrop().Button.GetSensitive() {
+            builder.AddEntry(appcore.VariantString("ata-pm-standby"), appcore.VariantVariant(appcore.VariantInt32(DriveSettingsDialogStandby().At(values.IntOfU32(self.StandbyDrop().Selected())))))
+        }
+        if self.CacheSwitch().GetSensitive() && (self.CacheKnown() || !self.CacheSwitch().GetActive()) {
+            builder.AddEntry(appcore.VariantString("ata-write-cache-enabled"), appcore.VariantVariant(appcore.VariantBoolean(self.CacheSwitch().GetActive())))
+        }
+        const got = self.Drive().Call(IfaceDrive(), "SetConfiguration", appcore.VariantTuple(appcore.VariantsOf([builder.End(), disks.EmptyOptions()])), -1) else fault { return .Err(fault) }
+        .Ok(true)
+    }
+}
+
+fn NoDriveSettingsDialog() DriveSettingsDialog { DriveSettingsDialog { base = NoFormDialog() cell = cells.NullCell<driveSettingsDialogData>() } }
+
+fn driveSettingsDialogFields() driveSettingsDialogData {
+
+    driveSettingsDialogData {
+        drive = disks.NoUObject()
+        standbyDrop = .None
+        cacheSwitch = .None
+        cacheKnown = false
+    }
+}
+
+fn freshDriveSettingsDialog(app sit.Application) DriveSettingsDialog {
+    const cell0 = cells.NewCell(driveSettingsDialogFields())
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    DriveSettingsDialog { base = FormDialog { native = .Some(base) cell = cells.NewCell(formDialogFields()) sort = .DriveSettingsDialog(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewDriveSettingsDialog(app DisksApp, drive disks.UObject) DriveSettingsDialog {
+    const made = freshDriveSettingsDialog(app.Native())
+    const app2 = app.Native()
+    const title = i18n.TrIn("singularity-disks", "Drive Settings")
+    const actionValue = i18n.TrIn("singularity-disks", "Save")
+    const destructive = false
+    made.base.build(app2, title, actionValue, destructive)
+    made.SetDrive(drive.Clone())
+    const config = drive.Prop(IfaceDrive(), "Configuration")
+    var standby = -1
+    var cache = true
+    if !config.IsNull() {
+        const s = config.LookupValue("ata-pm-standby", "")
+        if !s.IsNull() {
+            standby = s.GetInt32()
+        }
+        const c = config.LookupValue("ata-write-cache-enabled", "")
+        if !c.IsNull() {
+            made.SetCacheKnown(true)
+            cache = c.GetBoolean()
+        }
+    }
+    made.SetStandbyDrop(sinty.NewChoiceButtonFromStrings(values.PlainTexts(cells.TextsOf([i18n.TrIn("singularity-disks", "Never"), i18n.TrIn("singularity-disks", "5 minutes"), i18n.TrIn("singularity-disks", "10 minutes"), i18n.TrIn("singularity-disks", "20 minutes"), i18n.TrIn("singularity-disks", "30 minutes"), i18n.TrIn("singularity-disks", "1 hour")]))))
+    for i in range(0, DriveSettingsDialogStandby().Size(), 1) {
+        if DriveSettingsDialogStandby().At(i) == standby {
+            made.StandbyDrop().SetSelected(values.UintOfI32(i))
+        }
+    }
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Spin Down When Idle"), made.StandbyDrop().AsWidget())
+    made.SetCacheSwitch(sit.NewSwitch())
+    made.CacheSwitch().SetActive(cache)
+    discard made.base.Row(i18n.TrIn("singularity-disks", "Write Cache"), made.CacheSwitch().AsWidget())
+    made.StandbyDrop().Button.SetSensitive(drive.Flag(IfaceAta(), "PmSupported"))
+    made.CacheSwitch().SetSensitive(drive.Flag(IfaceAta(), "WriteCacheSupported"))
+    if !drive.Has(IfaceAta()) || !made.StandbyDrop().Button.GetSensitive() && !made.CacheSwitch().GetSensitive() {
+        made.StandbyDrop().Button.SetSensitive(false)
+        made.CacheSwitch().SetSensitive(false)
+        const note = sit.NewLabel(i18n.TrIn("singularity-disks", "This drive does not support these settings."))
+        note.AddCssClass("dim-label")
+        note.SetXalign(0)
+        made.base.Body().Append(note)
+        made.base.Primary().SetSensitive(false)
+    }
+    const hint = sit.NewLabel(i18n.TrIn("singularity-disks", "Settings are applied now and every time the drive is connected."))
+    hint.SetWrap(true)
+    hint.SetXalign(0)
+    hint.AddCssClass("dim-label")
+    hint.AddCssClass("caption")
+    made.base.Body().Append(hint)
+    made
+}
+
+@threadlocal
+var driveSettingsDialogStandbyKept cells.List<i32> = cells.IntsOf([0, 60, 120, 240, 241, 242])
+
+fn DriveSettingsDialogStandby() cells.List<i32> { driveSettingsDialogStandbyKept.With(fn(value cells.List<i32>) cells.List<i32> { value.Clone() }) }
+
+struct noticeDialogData {
+    made bool
+}
+
+struct NoticeDialog implements cells.Handle<NoticeDialog> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<noticeDialogData>
+
+    fn Clone(self) NoticeDialog { NoticeDialog { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other NoticeDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+}
+
+fn NoNoticeDialog() NoticeDialog { NoticeDialog { native = .None cell = cells.NullCell<noticeDialogData>() } }
+
+fn noticeDialogFields() noticeDialogData {
+
+    noticeDialogData {
+        made = true
+    }
+}
+
+fn freshNoticeDialog(app sit.Application) NoticeDialog {
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    NoticeDialog { native = .Some(base) cell = cells.NewCell(noticeDialogFields()) }
+}
+
+fn NewNoticeDialog(app sit.Application, title String, message String) NoticeDialog {
+    const made = freshNoticeDialog(app)
+    made.base().Window.SetTransientFor(values.Must(DialogParent(app, made.base().Window)))
+    made.base().Window.SetTitle(title)
+    made.base().Window.SetDefaultSize(380, -1)
+    const box = sit.NewBox(sit.Orientation.Vertical, 16)
+    box.SetMarginTop(28)
+    box.SetMarginBottom(24)
+    box.SetMarginStart(32)
+    box.SetMarginEnd(32)
+    const text = sit.NewLabel(message)
+    text.SetWrap(true)
+    text.SetJustify(sit.Justification.Center)
+    text.SetMaxWidthChars(40)
+    box.Append(text)
+    const close = sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Close"))
+    close.AddCssClass("pill")
+    close.SetSizeRequest(120, -1)
+    close.SetHalign(sit.Align.Center)
+    const owner = made.Clone()
+    discard close.OnClicked(fn() void capture($owner) {
+        owner.base().CloseDialog()
+    })
+    made.base().SetCancelButton(close)
+    box.Append(close)
+    made.base().Content.Append(box)
+    made
+}
+
+fn DialogParent(app sit.Application, dialog sit.Window) Option<sit.Window> {
+    const found = app.GetWindows()
+    const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
+    for at in range(0, found.Len()) {
+        const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+        each.Add(taken)
+    }
+    for w in each.Items() {
+        if !w.Same(dialog) && w.GetVisible() return .Some(w)
+    }
+    return .None
+}

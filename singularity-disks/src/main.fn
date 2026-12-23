@@ -1,0 +1,18 @@
+package main
+
+import sinty
+import sinty.i18n
+
+fn main(args [String]) i32 {
+    i18n.SetLocale("singularity-disks", i18n.ProgramLocaleDirectory())
+    var options = sinty.NewAppOptions("singularity-disks")
+    options.Add("attach-image", "", "Ask for a disk image to attach", "")
+    const settled = options.Settle(args)
+    match settled {
+        Some(status): { return status }
+        None: {}
+    }
+    sinty.RunApp<disksState>("dev.sinty.disks", "singularity-disks", i18n.TrIn("singularity-disks", "Disks"), true, args, fn(host sinty.AppHost) disksState {
+        disksState { app = DisksApp { host = .Some(host) } }
+    })
+}

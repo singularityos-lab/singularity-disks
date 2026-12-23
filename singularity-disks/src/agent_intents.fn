@@ -1,0 +1,803 @@
+package main
+
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.fibers
+import sinty.jsondoc
+import sinty.platform
+import sinty.values
+import sit
+import sit.gio as gio
+import std.text as strings
+
+struct sourceFuncData {
+    run fn() bool
+}
+
+struct SourceFunc implements cells.Handle<SourceFunc> {
+    cell cells.Cell<sourceFuncData>
+
+    fn Clone(self) SourceFunc { SourceFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other SourceFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) bool { cells.Read(self.cell, fn(data sourceFuncData) bool { runSourceFunc(data.run) }) }
+}
+
+fn NoSourceFunc() SourceFunc { SourceFunc { cell = cells.NullCell<sourceFuncData>() } }
+
+fn NewSourceFunc($run fn() bool) SourceFunc { SourceFunc { cell = cells.NewCell<sourceFuncData>(sourceFuncData { run = run }) } }
+
+fn runSourceFunc(call fn() bool) bool { call() }
+
+struct disksIntentsData {
+    made bool
+}
+
+struct DisksIntents implements cells.Handle<DisksIntents> {
+    cell cells.Cell<disksIntentsData>
+
+    fn Clone(self) DisksIntents { DisksIntents { cell = self.cell.Clone() } }
+
+    fn Same(self, other DisksIntents) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDisksIntents() DisksIntents { DisksIntents { cell = cells.NullCell<disksIntentsData>() } }
+
+fn disksIntentsFields() disksIntentsData {
+
+    disksIntentsData {
+        made = true
+    }
+}
+
+fn freshDisksIntents() DisksIntents {
+
+    DisksIntents { cell = cells.NewCell(disksIntentsFields()) }
+}
+
+fn NewDisksIntents() DisksIntents {
+    const made = freshDisksIntents()
+    made
+}
+
+@threadlocal
+var disksIntentsClientKept disks.UDisksClient = disks.NoUDisksClient()
+
+fn DisksIntentsClient() disks.UDisksClient { disksIntentsClientKept.With(fn(value disks.UDisksClient) disks.UDisksClient { value.Clone() }) }
+
+fn SetDisksIntentsClient(fresh disks.UDisksClient) void {
+    disksIntentsClientKept.Edit(fn(&value disks.UDisksClient) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn DisksIntentsText(args jsondoc.Object, key String) String {
+    return cells.Strip(args.GetStringMember(key)) if args.HasMember(key) else ""
+}
+
+fn DisksIntentsUdisks() Result<disks.UDisksClient, values.Fault> {
+    if DisksIntentsClient().IsNull() {
+        const got = disks.CreateUDisksClient() else fault { return .Err(fault) }
+        SetDisksIntentsClient(got.Clone())
+    }
+    return .Ok(DisksIntentsClient())
+}
+
+fn DisksIntentsIsVolume(o disks.UObject) bool {
+    if !o.Has(IfaceBlock()) return false
+    if o.Flag(IfaceBlock(), "HintIgnore") return false
+    return o.Has(IfaceFilesystem()) || o.Has(IfaceEncrypted()) || o.Has(IfaceSwap())
+}
+
+fn DisksIntentsVolumeName(v disks.UObject) String {
+    const label = v.Str(IfaceBlock(), "IdLabel")
+    return strings.Copy(label) if label != "" else v.Device()
+}
+
+fn DisksIntentsFindVolume(c disks.UDisksClient, wanted String) Result<disks.UObject, values.Fault> {
+    if wanted == "" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "give the volume device, label or mount point from disks_list"))
+    }
+    const w = platform.CaseFold(wanted)
+    for o in c.All().Items() {
+        if !DisksIntentsIsVolume(o) continue
+        if o.Device() == wanted || o.Path() == wanted || platform.CaseFold(o.Str(IfaceBlock(), "IdLabel")) == w return .Ok(o.Clone())
+        if o.Has(IfaceFilesystem()) {
+            for m in o.MountPoints().Items() {
+                if m == wanted return .Ok(o.Clone())
+            }
+        }
+    }
+    return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no volume " + wanted + "; see disks_list"))
+}
+
+fn DisksIntentsFindDrive(c disks.UDisksClient, wanted String) Result<disks.UObject, values.Fault> {
+    if wanted == "" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "give the drive id or model from disks_list"))
+    }
+    const w = platform.CaseFold(wanted)
+    for d in c.Drives().Items() {
+        const block = c.BlockForDrive(d)
+        if d.Path() == wanted || !block.IsNull() && block.Device() == wanted return .Ok(d.Clone())
+        if strings.EndsWith(d.Path(), "/" + wanted) return .Ok(d.Clone())
+    }
+    var hit = disks.NoUObject()
+    for d2 in c.Drives().Items() {
+        const model = platform.CaseFold(cells.Strip(d2.Str(IfaceDrive(), "Vendor") + " " + d2.Str(IfaceDrive(), "Model")))
+        if !strings.Contains(model, w) continue
+        if !hit.IsNull() {
+            return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", wanted + " matches more than one drive; use the id"))
+        }
+        hit = d2.Clone()
+    }
+    if !hit.IsNull() return .Ok(hit)
+    for o in c.All().Items() {
+        if !DisksIntentsIsVolume(o) continue
+        if o.Device() == wanted || platform.CaseFold(o.Str(IfaceBlock(), "IdLabel")) == w {
+            const d3 = c.DriveForBlock(o)
+            if !d3.IsNull() return .Ok(d3.Clone())
+        }
+    }
+    return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no drive " + wanted + "; see disks_list"))
+}
+
+fn DisksIntentsHealth(d disks.UObject) String {
+    if d.Has(IfaceAta()) {
+        if !d.Flag(IfaceAta(), "SmartSupported") || !d.Flag(IfaceAta(), "SmartEnabled") return ""
+        if d.Flag(IfaceAta(), "SmartFailing") return "failing"
+        if d.I64(IfaceAta(), "SmartNumBadSectors") > 0 return "bad sectors"
+        if d.I64(IfaceAta(), "SmartNumAttributesFailing") > 0 return "warning"
+        return "good"
+    }
+    if d.Has(IfaceNvme()) {
+        const warn = d.Prop(IfaceNvme(), "SmartCriticalWarning")
+        if warn.IsNull() return ""
+        return "warning" if warn.NChildren() > 0 else "good"
+    }
+    return ""
+}
+
+fn DisksIntentsVolumeEntry(b jsondoc.Builder, c disks.UDisksClient, v disks.UObject) void {
+    b.BeginObject()
+    b.SetMemberName("device")
+    b.AddStringValue(v.Device())
+    const label = v.Str(IfaceBlock(), "IdLabel")
+    if label != "" {
+        b.SetMemberName("label")
+        b.AddStringValue(label)
+    }
+    b.SetMemberName("type")
+    b.AddStringValue(FormatFilesystemName(v.Str(IfaceBlock(), "IdType"), v.Str(IfaceBlock(), "IdVersion")))
+    b.SetMemberName("size")
+    b.AddStringValue(FormatSize(v.U64(IfaceBlock(), "Size")))
+    if v.Flag(IfaceBlock(), "HintSystem") {
+        b.SetMemberName("system")
+        b.AddBooleanValue(true)
+    }
+    if v.Flag(IfaceBlock(), "ReadOnly") {
+        b.SetMemberName("read_only")
+        b.AddBooleanValue(true)
+    }
+    if v.Has(IfaceEncrypted()) {
+        b.SetMemberName("locked")
+        b.AddBooleanValue(c.Cleartext(v).IsNull())
+    }
+    if v.Has(IfaceFilesystem()) {
+        const mounts = v.MountPoints()
+        if mounts.Size() > 0 {
+            b.SetMemberName("mounted_at")
+            b.AddStringValue(mounts.At(0))
+            var failure Option<values.Fault> = .None
+            while true {
+                const info = gio.QueryFilesystemInfo(mounts.At(0)) else { break }
+                b.SetMemberName("free")
+                b.AddStringValue(FormatSize(info.Free))
+                break
+            }
+        } else {
+            b.SetMemberName("mounted")
+            b.AddBooleanValue(false)
+        }
+    }
+    const crypto = v.Str(IfaceBlock(), "CryptoBackingDevice")
+    if crypto != "" && crypto != "/" {
+        const backing = c.Lookup(.Some(strings.Copy(crypto)))
+        if !backing.IsNull() {
+            b.SetMemberName("unlocked_from")
+            b.AddStringValue(backing.Device())
+        }
+    }
+    b.EndObject()
+}
+
+fn DisksIntentsWaitFor(c disks.UDisksClient, check SourceFunc) void {
+    var i = 0
+    while i < 20 && !check.Call() {
+        const waiting = fibers.Current()
+        const resume2 = NewSourceFunc(fn() bool capture($waiting) {
+            waiting.Resume()
+            false
+        })
+        const resume = resume2.Clone()
+        discard sit.AddTimeout(0, 150, fn() bool capture($resume) { resume.Call() })
+        fibers.Pause()
+        i += 1
+    }
+}
+
+fn DisksIntentsList(app DisksApp, reply sinty.AgentCall) void {
+    app.Hold()
+    var left Option<values.Fault> = .None
+    while true {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = DisksIntentsUdisks() else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c = got.Clone()
+            const b = jsondoc.NewBuilder()
+            b.BeginObject()
+            b.SetMemberName("drives")
+            b.BeginArray()
+            for d in c.Drives().Items() {
+                b.BeginObject()
+                b.SetMemberName("id")
+                b.AddStringValue(values.BaseName(d.Path()))
+                const model = cells.Strip(d.Str(IfaceDrive(), "Vendor") + " " + d.Str(IfaceDrive(), "Model"))
+                b.SetMemberName("model")
+                b.AddStringValue(model)
+                b.SetMemberName("size")
+                b.AddStringValue(FormatSize(d.U64(IfaceDrive(), "Size")))
+                const bus = d.Str(IfaceDrive(), "ConnectionBus")
+                if bus != "" {
+                    b.SetMemberName("connection")
+                    b.AddStringValue(bus)
+                }
+                if d.Flag(IfaceDrive(), "Removable") || d.Flag(IfaceDrive(), "MediaRemovable") {
+                    b.SetMemberName("removable")
+                    b.AddBooleanValue(true)
+                }
+                if d.Flag(IfaceDrive(), "MediaRemovable") && !d.Flag(IfaceDrive(), "MediaAvailable") {
+                    b.SetMemberName("no_media")
+                    b.AddBooleanValue(true)
+                }
+                const h = DisksIntentsHealth(d)
+                if h != "" {
+                    b.SetMemberName("health")
+                    b.AddStringValue(h)
+                }
+                const block = c.BlockForDrive(d)
+                if !block.IsNull() {
+                    b.SetMemberName("device")
+                    b.AddStringValue(block.Device())
+                }
+                b.SetMemberName("volumes")
+                b.BeginArray()
+                for o in c.All().Items() {
+                    if !DisksIntentsIsVolume(o) continue
+                    var owner = c.DriveForBlock(o)
+                    if owner.IsNull() {
+                        const crypto = o.Str(IfaceBlock(), "CryptoBackingDevice")
+                        const backing = c.Lookup(.Some(strings.Copy(crypto))) if crypto != "" && crypto != "/" else disks.NoUObject()
+                        if !backing.IsNull() {
+                            owner = c.DriveForBlock(backing)
+                        }
+                    }
+                    if owner.IsNull() || owner.Path() != d.Path() continue
+                    DisksIntentsVolumeEntry(b, c, o)
+                }
+                b.EndArray()
+                b.EndObject()
+            }
+            b.EndArray()
+            b.SetMemberName("disk_images")
+            b.BeginArray()
+            for l in c.LoopDevices().Items() {
+                b.BeginObject()
+                b.SetMemberName("device")
+                b.AddStringValue(l.Device())
+                const file = l.Prop(IfaceLoop(), "BackingFile")
+                if !file.IsNull() {
+                    b.SetMemberName("file")
+                    b.AddStringValue(disks.UObjectBytestring(file))
+                }
+                b.SetMemberName("volumes")
+                b.BeginArray()
+                for o in c.All().Items() {
+                    if !DisksIntentsIsVolume(o) continue
+                    if o.Path() == l.Path() || o.Has(IfacePartition()) && o.Str(IfacePartition(), "Table") == l.Path() {
+                        DisksIntentsVolumeEntry(b, c, o)
+                    }
+                }
+                b.EndArray()
+                b.EndObject()
+            }
+            b.EndArray()
+            b.EndObject()
+            sinty.ReplyIntent(reply, jsondoc.ToString(b.GetRoot(), false))
+            break
+        }
+        match failure {
+            Some(e): {
+                failIntent(reply, e)
+            }
+            None: {}
+        }
+        break
+    }
+    app.Release()
+}
+
+fn DisksIntentsMount(app DisksApp, args jsondoc.Object, want bool, reply sinty.AgentCall) void {
+    app.Hold()
+    var left Option<values.Fault> = .None
+    while true {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = DisksIntentsUdisks() else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c = got.Clone()
+            const got2 = DisksIntentsFindVolume(c, DisksIntentsText(args, "volume")) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const v = got2.Clone()
+            if !v.Has(IfaceFilesystem()) {
+                failure = .Some(values.NewFault("GLib.IOError.NOT_SUPPORTED", DisksIntentsVolumeName(v) + " has no file system to mount"))
+                break
+            }
+            if want && v.MountPoints().Size() > 0 {
+                failure = .Some(values.NewFault("GLib.IOError.EXISTS", DisksIntentsVolumeName(v) + " is already mounted at " + v.MountPoints().At(0)))
+                break
+            }
+            if !want && v.MountPoints().Size() == 0 {
+                failure = .Some(values.NewFault("GLib.IOError.NOT_MOUNTED", DisksIntentsVolumeName(v) + " is not mounted"))
+                break
+            }
+            if !want && v.Flag(IfaceBlock(), "HintSystem") {
+                for m in v.MountPoints().Items() {
+                    if m == "/" || m == "/usr" || m == "/boot" || m == "/home" {
+                        failure = .Some(values.NewFault("GLib.IOError.PERMISSION_DENIED", DisksIntentsVolumeName(v) + " holds the system and stays mounted"))
+                        break
+                    }
+                }
+                if !failure.IsNone() break
+            }
+            var where Option<String> = .Some("")
+            if want {
+                const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                items.Add(disks.EmptyOptions())
+                const got3 = v.Call(IfaceFilesystem(), "Mount", appcore.VariantTuple(items), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const r = got3.Clone()
+                where = .Some(r.GetChildValue(0).GetString())
+                const v2 = v.Clone()
+                DisksIntentsWaitFor(c, NewSourceFunc(fn() bool capture($v2) {
+                    v2.MountPoints().Size() > 0
+                }))
+            } else {
+                const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                items.Add(disks.EmptyOptions())
+                const got3 = v.Call(IfaceFilesystem(), "Unmount", appcore.VariantTuple(items), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const v2 = v.Clone()
+                DisksIntentsWaitFor(c, NewSourceFunc(fn() bool capture($v2) {
+                    v2.MountPoints().Size() == 0
+                }))
+            }
+            const now = v.MountPoints().Size() > 0
+            if now != want {
+                failure = .Some(values.NewFault("GLib.IOError.FAILED", DisksIntentsVolumeName(v) + " did not " + ("mount" if want else "unmount")))
+                break
+            }
+            const b = jsondoc.NewBuilder()
+            b.BeginObject()
+            b.SetMemberName("volume")
+            b.AddStringValue(DisksIntentsVolumeName(v))
+            if want {
+                b.SetMemberName("mounted_at")
+                b.AddStringValue(cells.OrEmpty(cells.CopyOption(where) if !cells.IsText(where, "") else .Some(v.MountPoints().At(0))))
+            } else {
+                b.SetMemberName("unmounted")
+                b.AddBooleanValue(true)
+            }
+            b.SetMemberName("undo")
+            b.AddStringValue(("disks_unmount" if want else "disks_mount") + " with volume " + v.Device())
+            b.EndObject()
+            sinty.ReplyIntent(reply, jsondoc.ToString(b.GetRoot(), false))
+            break
+        }
+        match failure {
+            Some(e): {
+                failIntent(reply, e)
+            }
+            None: {}
+        }
+        break
+    }
+    app.Release()
+}
+
+fn DisksIntentsEject(app DisksApp, args jsondoc.Object, reply sinty.AgentCall) void {
+    app.Hold()
+    var left Option<values.Fault> = .None
+    while true {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = DisksIntentsUdisks() else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c = got.Clone()
+            const got2 = DisksIntentsFindDrive(c, DisksIntentsText(args, "drive")) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const d = got2.Clone()
+            const canEject = d.Flag(IfaceDrive(), "Ejectable")
+            const canOff = d.Flag(IfaceDrive(), "CanPowerOff")
+            if !canEject && !canOff {
+                failure = .Some(values.NewFault("GLib.IOError.NOT_SUPPORTED", d.Str(IfaceDrive(), "Model") + " cannot be ejected safely; it is a fixed drive"))
+                break
+            }
+            const unmounted = cells.Texts()
+            for o in c.All().Items() {
+                if !DisksIntentsIsVolume(o) || !o.Has(IfaceFilesystem()) || o.MountPoints().Size() == 0 continue
+                var owner = c.DriveForBlock(o)
+                if owner.IsNull() {
+                    const crypto = o.Str(IfaceBlock(), "CryptoBackingDevice")
+                    const backing = c.Lookup(.Some(strings.Copy(crypto))) if crypto != "" && crypto != "/" else disks.NoUObject()
+                    if !backing.IsNull() {
+                        owner = c.DriveForBlock(backing)
+                    }
+                }
+                if owner.IsNull() || owner.Path() != d.Path() continue
+                if o.Flag(IfaceBlock(), "HintSystem") {
+                    failure = .Some(values.NewFault("GLib.IOError.PERMISSION_DENIED", d.Str(IfaceDrive(), "Model") + " holds a system volume"))
+                    break
+                }
+                const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                items.Add(disks.EmptyOptions())
+                const got3 = o.Call(IfaceFilesystem(), "Unmount", appcore.VariantTuple(items), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                unmounted.Add(DisksIntentsVolumeName(o))
+            }
+            if !failure.IsNone() break
+            if canEject {
+                const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                items.Add(disks.EmptyOptions())
+                const got3 = d.Call(IfaceDrive(), "Eject", appcore.VariantTuple(items), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+            }
+            if canOff {
+                const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                items.Add(disks.EmptyOptions())
+                const got3 = d.Call(IfaceDrive(), "PowerOff", appcore.VariantTuple(items), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+            }
+            const b = jsondoc.NewBuilder()
+            b.BeginObject()
+            b.SetMemberName("drive")
+            b.AddStringValue(cells.Strip(d.Str(IfaceDrive(), "Vendor") + " " + d.Str(IfaceDrive(), "Model")))
+            b.SetMemberName("unmounted")
+            b.BeginArray()
+            for n in unmounted.Items() {
+                b.AddStringValue(n)
+            }
+            b.EndArray()
+            b.SetMemberName("safe_to_remove")
+            b.AddBooleanValue(true)
+            b.SetMemberName("undo")
+            b.AddStringValue("unplug the drive and plug it back in")
+            b.EndObject()
+            sinty.ReplyIntent(reply, jsondoc.ToString(b.GetRoot(), false))
+            break
+        }
+        match failure {
+            Some(e): {
+                failIntent(reply, e)
+            }
+            None: {}
+        }
+        break
+    }
+    app.Release()
+}
+
+fn DisksIntentsHealthReport(app DisksApp, args jsondoc.Object, reply sinty.AgentCall) void {
+    app.Hold()
+    var left Option<values.Fault> = .None
+    while true {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = DisksIntentsUdisks() else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c = got.Clone()
+            const got2 = DisksIntentsFindDrive(c, DisksIntentsText(args, "drive")) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const d = got2.Clone()
+            const b = jsondoc.NewBuilder()
+            b.BeginObject()
+            b.SetMemberName("drive")
+            b.AddStringValue(cells.Strip(d.Str(IfaceDrive(), "Vendor") + " " + d.Str(IfaceDrive(), "Model")))
+            const h = DisksIntentsHealth(d)
+            b.SetMemberName("health")
+            b.AddStringValue(strings.Copy(h) if h != "" else "not reported")
+            if d.Has(IfaceAta()) && d.Flag(IfaceAta(), "SmartEnabled") {
+                const k = d.Dbl(IfaceAta(), "SmartTemperature")
+                if k > 0.0 {
+                    b.SetMemberName("temperature")
+                    b.AddStringValue(FormatTemperature(k))
+                }
+                const on = d.U64(IfaceAta(), "SmartPowerOnSeconds")
+                if on > 0 {
+                    b.SetMemberName("powered_on")
+                    b.AddStringValue(FormatDuration(values.LongOfU64(on)))
+                }
+                b.SetMemberName("bad_sectors")
+                b.AddIntValue(d.I64(IfaceAta(), "SmartNumBadSectors"))
+                b.SetMemberName("failing_attributes")
+                b.AddIntValue(d.I64(IfaceAta(), "SmartNumAttributesFailing"))
+            }
+            if d.Has(IfaceNvme()) {
+                const k = d.U64(IfaceNvme(), "SmartTemperature")
+                if k > 0 {
+                    b.SetMemberName("temperature")
+                    b.AddStringValue(FormatTemperature(values.RealOfU64(k)))
+                }
+                const hours = d.U64(IfaceNvme(), "SmartPowerOnHours")
+                if hours > 0 {
+                    b.SetMemberName("powered_on")
+                    b.AddStringValue(FormatDuration(values.LongOfU64(hours) * 3600))
+                }
+                const warn = d.Prop(IfaceNvme(), "SmartCriticalWarning")
+                if !warn.IsNull() && warn.NChildren() > 0 {
+                    b.SetMemberName("warnings")
+                    b.BeginArray()
+                    var i u64 = 0
+                    while i < values.UlongOfI32(warn.NChildren()) {
+                        b.AddStringValue(warn.GetChildValue(values.IntOfU64(i)).GetString())
+                        i = values.AddU64(i, 1)
+                    }
+                    b.EndArray()
+                }
+            }
+            b.EndObject()
+            sinty.ReplyIntent(reply, jsondoc.ToString(b.GetRoot(), false))
+            break
+        }
+        match failure {
+            Some(e): {
+                failIntent(reply, e)
+            }
+            None: {}
+        }
+        break
+    }
+    app.Release()
+}
+
+fn DisksIntentsAttach(app DisksApp, args jsondoc.Object, reply sinty.AgentCall) void {
+    app.Hold()
+    var left Option<values.Fault> = .None
+    while true {
+        var failure Option<values.Fault> = .None
+        while true {
+            var path = DisksIntentsText(args, "file")
+            if strings.StartsWith(path, "~/") {
+                path = values.JoinPath([values.HomeDirectory(), cells.Substring(path, 2, -1)])
+            }
+            if path == "" || !strings.StartsWith(path, "/") {
+                failure = .Some(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "give the full path of the disk image"))
+                break
+            }
+            if !values.IsRegularFile(path) {
+                failure = .Some(values.NewFault("GLib.IOError.NOT_FOUND", "no file " + path))
+                break
+            }
+            const readOnly = !args.HasMember("writable") || !args.GetBooleanMember("writable")
+            const got = DisksIntentsUdisks() else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c = got.Clone()
+            const got2 = c.LoopSetup(path, readOnly) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const loopPath = strings.Copy(got2)
+            const c2 = c.Clone()
+            const loopPath2 = strings.Copy(loopPath)
+            DisksIntentsWaitFor(c, NewSourceFunc(fn() bool capture($c2, $loopPath2) {
+                !c2.Lookup(.Some(strings.Copy(loopPath2))).IsNull()
+            }))
+            const loop = c.Lookup(.Some(strings.Copy(loopPath)))
+            const b = jsondoc.NewBuilder()
+            b.BeginObject()
+            b.SetMemberName("device")
+            b.AddStringValue(loop.Device() if !loop.IsNull() else strings.Copy(loopPath))
+            b.SetMemberName("read_only")
+            b.AddBooleanValue(readOnly)
+            b.SetMemberName("undo")
+            b.AddStringValue("disks_detach_image with device " + (loop.Device() if !loop.IsNull() else strings.Copy(loopPath)))
+            b.EndObject()
+            sinty.ReplyIntent(reply, jsondoc.ToString(b.GetRoot(), false))
+            break
+        }
+        match failure {
+            Some(e): {
+                failIntent(reply, e)
+            }
+            None: {}
+        }
+        break
+    }
+    app.Release()
+}
+
+fn DisksIntentsDetach(app DisksApp, args jsondoc.Object, reply sinty.AgentCall) void {
+    app.Hold()
+    var left Option<values.Fault> = .None
+    while true {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = DisksIntentsUdisks() else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c = got.Clone()
+            const wanted = DisksIntentsText(args, "device")
+            var loop = disks.NoUObject()
+            for l in c.LoopDevices().Items() {
+                if l.Device() == wanted || l.Path() == wanted {
+                    loop = l.Clone()
+                }
+            }
+            if loop.IsNull() {
+                failure = .Some(values.NewFault("GLib.IOError.NOT_FOUND", "no attached disk image " + wanted + "; see disks_list"))
+                break
+            }
+            for o in c.All().Items() {
+                if !o.Has(IfaceFilesystem()) || o.MountPoints().Size() == 0 continue
+                if o.Path() == loop.Path() || o.Has(IfacePartition()) && o.Str(IfacePartition(), "Table") == loop.Path() {
+                    const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+                    items.Add(disks.EmptyOptions())
+                    const got2 = o.Call(IfaceFilesystem(), "Unmount", appcore.VariantTuple(items), -1) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                }
+            }
+            if !failure.IsNone() break
+            var file = ""
+            const backing = loop.Prop(IfaceLoop(), "BackingFile")
+            if !backing.IsNull() {
+                file = disks.UObjectBytestring(backing)
+            }
+            const loopPath = loop.Path()
+            const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+            items.Add(disks.EmptyOptions())
+            const got2 = loop.Call(IfaceLoop(), "Delete", appcore.VariantTuple(items), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const c2 = c.Clone()
+            const loopPath2 = strings.Copy(loopPath)
+            DisksIntentsWaitFor(c, NewSourceFunc(fn() bool capture($c2, $loopPath2) {
+                const l2 = c2.Lookup(.Some(strings.Copy(loopPath2)))
+                return l2.IsNull() || !l2.Has(IfaceLoop()) || l2.U64(IfaceBlock(), "Size") == 0
+            }))
+            const b = jsondoc.NewBuilder()
+            b.BeginObject()
+            b.SetMemberName("detached")
+            b.AddStringValue(wanted)
+            if file != "" {
+                b.SetMemberName("undo")
+                b.AddStringValue("disks_attach_image with file " + file)
+            }
+            b.EndObject()
+            sinty.ReplyIntent(reply, jsondoc.ToString(b.GetRoot(), false))
+            break
+        }
+        match failure {
+            Some(e): {
+                failIntent(reply, e)
+            }
+            None: {}
+        }
+        break
+    }
+    app.Release()
+}
+
+/// Offers the intents of Disks to the system agent.
+fn DisksIntentsInstall(host sinty.AppHost, app DisksApp) void {
+    addIntent(host, app, "disks_list",
+        "The drives and attached disk images, with their volumes, file systems, sizes, free space, where they are mounted and drive health.",
+        "{\"type\":\"object\",\"properties\":{}}",
+        .Read, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsList(owner, kept) })
+    addIntent(host, app, "disks_mount",
+        "Mount a volume so its files can be opened.",
+        "{\"type\":\"object\",\"properties\":{\"volume\":{\"type\":\"string\",\"description\":\"device, label or mount point\"}},\"required\":[\"volume\"]}",
+        .Undoable, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsMount(owner, intentArguments(kept), true, kept) })
+    addIntent(host, app, "disks_unmount",
+        "Unmount a volume. System volumes stay mounted.",
+        "{\"type\":\"object\",\"properties\":{\"volume\":{\"type\":\"string\"}},\"required\":[\"volume\"]}",
+        .Undoable, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsMount(owner, intentArguments(kept), false, kept) })
+    addIntent(host, app, "disks_eject",
+        "Safely remove a USB stick, card or other removable drive: unmount it and power it off.",
+        "{\"type\":\"object\",\"properties\":{\"drive\":{\"type\":\"string\",\"description\":\"drive id, model, device or one of its volume labels\"}},\"required\":[\"drive\"]}",
+        .Undoable, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsEject(owner, intentArguments(kept), kept) })
+    addIntent(host, app, "disks_health",
+        "The health of a drive as the drive itself reports it (SMART): status, temperature, hours on, bad sectors.",
+        "{\"type\":\"object\",\"properties\":{\"drive\":{\"type\":\"string\"}},\"required\":[\"drive\"]}",
+        .Read, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsHealthReport(owner, intentArguments(kept), kept) })
+    addIntent(host, app, "disks_attach_image",
+        "Attach a disk image file (.img, .iso) as a drive, read only unless writable is true.",
+        "{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\"},\"writable\":{\"type\":\"boolean\"}},\"required\":[\"file\"]}",
+        .Undoable, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsAttach(owner, intentArguments(kept), kept) })
+    addIntent(host, app, "disks_detach_image",
+        "Detach an attached disk image, unmounting its volumes first.",
+        "{\"type\":\"object\",\"properties\":{\"device\":{\"type\":\"string\"}},\"required\":[\"device\"]}",
+        .Undoable, fn(owner DisksApp, kept sinty.AgentCall) void { DisksIntentsDetach(owner, intentArguments(kept), kept) })
+}
+
+/// Offers one intent, answered by a fiber of its own.
+fn addIntent(
+    host sinty.AppHost, app DisksApp, name String, description String, schema String, risk sinty.IntentRisk,
+    $answer fn(DisksApp, sinty.AgentCall) void
+) void {
+    const owner = app.Clone()
+    const answering = sinty.NewCallback<sinty.AgentCall>(fn(call sinty.AgentCall) void capture($owner, $answer) { answer(owner, call) })
+    host.AddIntent(name, description, schema, risk, fn(call sinty.AgentCall) void capture($answering) {
+        const kept = sinty.KeepAgentCall(call)
+        const run = answering.Clone()
+        fibers.Start(fn() void capture($kept, $run) { run.Call(kept) })
+    })
+}
+
+fn intentArguments(call sinty.AgentCall) jsondoc.Object {
+    const root = jsondoc.FromText(call.Arguments) else { return jsondoc.NewObject() }
+    root.GetObject()
+}
+
+/// Answers a call with a problem, under the number it has in GIO.
+fn failIntent(call sinty.AgentCall, problem values.Fault) void {
+    sinty.FailIntentWithCode(call, faultCode(problem), problem.Message)
+}
+
+fn faultCode(problem values.Fault) i32 {
+    if problem.Is("GLib.IOError.NOT_FOUND") { return 1 }
+    if problem.Is("GLib.IOError.EXISTS") { return 2 }
+    if problem.Is("GLib.IOError.INVALID_ARGUMENT") { return 13 }
+    if problem.Is("GLib.IOError.PERMISSION_DENIED") { return 14 }
+    if problem.Is("GLib.IOError.NOT_SUPPORTED") { return 15 }
+    if problem.Is("GLib.IOError.NOT_MOUNTED") { return 16 }
+    if problem.Is("GLib.DBusError") { return 36 }
+    0
+}

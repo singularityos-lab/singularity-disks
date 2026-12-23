@@ -1,0 +1,93 @@
+package main
+
+import sit.gio as gio
+import std.text as strings
+import texts
+
+extern c fn bufferNative(size u64) u64 as sinty_disks_buffer
+
+extern c fn bufferFreeNative(address u64) void as sinty_disks_buffer_free
+
+extern c fn copyChunkNative(source i32, target i32, address u64, size u64, stage *i32, code *i32) i64 as sinty_disks_copy_chunk
+
+extern c fn syncNative(target i32) i32 as sinty_disks_sync
+
+extern c fn closeNative(descriptor i32) void as sinty_disks_close
+
+extern c fn openNative(path *const u8, reading i32, code *i32) i32 as sinty_disks_open
+
+extern c fn sampleNative(descriptor i32, address u64, size u64, offset i64, elapsed *i64, code *i32) i64 as sinty_disks_sample
+
+/// Memory that a worker fills while the interface goes on.
+struct blockBuffer {
+    address u64
+
+    fn drop(&self) void {
+        // SAFETY: the buffer comes from calloc and is freed once.
+        unsafe { bufferFreeNative(self.address) }
+    }
+}
+
+fn newBlockBuffer(size u64) own blockBuffer {
+    // SAFETY: the buffer is owned by the value returned.
+    unsafe { return own blockBuffer { address = bufferNative(size) } }
+}
+
+/// What one step of a copy did: the bytes copied, or where it failed and the errno.
+struct chunkResult {
+    count i64
+    reading bool
+    code i32
+}
+
+/// Copies the next piece from one descriptor to another; it blocks, so it runs on a worker.
+fn copyChunk(source i32, target i32, address u64, size u64) chunkResult {
+    var stage i32 = 0
+    var code i32 = 0
+    var count i64 = 0
+    // SAFETY: the caller keeps the buffer of size bytes alive until this returns.
+    unsafe { count = copyChunkNative(source, target, address, size, addressOf(stage), addressOf(code)) }
+    chunkResult { count = count reading = stage == 1 code = code }
+}
+
+/// What one timed read gave.
+struct sampleResult {
+    count i64
+    micros i64
+    code i32
+}
+
+/// Reads size bytes at offset, past the page cache, and times it; it blocks, so it runs on a worker.
+fn readSample(descriptor i32, address u64, size u64, offset i64) sampleResult {
+    var micros i64 = 0
+    var code i32 = 0
+    var count i64 = 0
+    // SAFETY: the caller keeps the buffer of size bytes alive until this returns.
+    unsafe { count = sampleNative(descriptor, address, size, offset, addressOf(micros), addressOf(code)) }
+    sampleResult { count = count micros = micros code = code }
+}
+
+/// Waits until what was written is on the device and gives the errno, or 0.
+fn syncDescriptor(target i32) i32 {
+    // SAFETY: fsync takes any descriptor.
+    unsafe { return syncNative(target) }
+}
+
+fn closeDescriptor(descriptor i32) void {
+    // SAFETY: the caller owns the descriptor.
+    unsafe { closeNative(descriptor) }
+}
+
+/// Opens an image to read, or creates it to write.
+fn openImage(path String, reading bool) Result<i32, String> {
+    const name = texts.NewCText(path)
+    var code i32 = 0
+    var descriptor i32 = -1
+    const mode i32 = if reading { 1 } else { 0 }
+    // SAFETY: the path is NUL terminated.
+    unsafe { descriptor = openNative(name.Pointer(), mode, addressOf(code)) }
+    if descriptor < 0 { return .Err(systemError(code)) }
+    .Ok(descriptor)
+}
+
+fn systemError(code i32) String { gio.ErrorStringForErrno(code) }

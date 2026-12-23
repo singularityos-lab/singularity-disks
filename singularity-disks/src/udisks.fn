@@ -1,0 +1,128 @@
+package main
+
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.services as services
+
+struct segmentData {
+    block disks.UObject
+    offset u64
+    size u64
+    free bool
+    extended bool
+    logical bool
+}
+
+struct Segment implements cells.Handle<Segment> {
+    cell cells.Cell<segmentData>
+
+    fn Clone(self) Segment { Segment { cell = self.cell.Clone() } }
+
+    fn Same(self, other Segment) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Block(self) disks.UObject { cells.Read(self.cell, fn(data segmentData) disks.UObject { data.block.Clone() }) }
+
+    fn SetBlock(self, value disks.UObject) void { self.cell.Edit(fn(&data segmentData) void capture(value) { data.block = value.Clone() }) }
+
+    fn Offset(self) u64 { cells.Read(self.cell, fn(data segmentData) u64 { data.offset }) }
+
+    fn SetOffset(self, value u64) void { self.cell.Edit(fn(&data segmentData) void capture(value) { data.offset = value }) }
+
+    fn Size(self) u64 { cells.Read(self.cell, fn(data segmentData) u64 { data.size }) }
+
+    fn SetSize(self, value u64) void { self.cell.Edit(fn(&data segmentData) void capture(value) { data.size = value }) }
+
+    fn Free(self) bool { cells.Read(self.cell, fn(data segmentData) bool { data.free }) }
+
+    fn SetFree(self, value bool) void { self.cell.Edit(fn(&data segmentData) void capture(value) { data.free = value }) }
+
+    fn Extended(self) bool { cells.Read(self.cell, fn(data segmentData) bool { data.extended }) }
+
+    fn SetExtended(self, value bool) void { self.cell.Edit(fn(&data segmentData) void capture(value) { data.extended = value }) }
+
+    fn Logical(self) bool { cells.Read(self.cell, fn(data segmentData) bool { data.logical }) }
+
+    fn SetLogical(self, value bool) void { self.cell.Edit(fn(&data segmentData) void capture(value) { data.logical = value }) }
+}
+
+fn NoSegment() Segment { Segment { cell = cells.NullCell<segmentData>() } }
+
+fn segmentFields() segmentData {
+
+    segmentData {
+        block = disks.NoUObject()
+        offset = 0
+        size = 0
+        free = false
+        extended = false
+        logical = false
+    }
+}
+
+fn freshSegment() Segment {
+
+    Segment { cell = cells.NewCell(segmentFields()) }
+}
+
+fn NewSegment(block disks.UObject, offset u64, size u64) Segment {
+    const made = freshSegment()
+    made.SetBlock(block.Clone())
+    made.SetOffset(offset)
+    made.SetSize(size)
+    made.SetFree(block.IsNull())
+    made
+}
+
+/// The segments of a disk in order, with the free space between them.
+fn diskLayout(client disks.UDisksClient, diskBlock disks.UObject) cells.List<Segment> {
+    const list = cells.Handles<Segment>()
+    client.Live().Layout(diskBlock.Entry()).Each(fn(index i32, found services.UDisksSegment) void capture(list) {
+        discard index
+        const segment = NewSegment(disks.ObjectOf(found.Block), found.Offset, found.Size)
+        segment.SetExtended(found.Extended)
+        segment.SetLogical(found.Logical)
+        list.Add(segment.Clone())
+    })
+    list
+}
+
+fn UDisksClientAlignment() u64 { services.UDisksAlignment() }
+
+fn Udisks() String { "org.freedesktop.UDisks2" }
+
+fn IfaceDrive() String { "org.freedesktop.UDisks2.Drive" }
+
+fn IfaceAta() String { "org.freedesktop.UDisks2.Drive.Ata" }
+
+fn IfaceNvme() String { "org.freedesktop.UDisks2.NVMe.Controller" }
+
+fn IfaceBlock() String { "org.freedesktop.UDisks2.Block" }
+
+fn IfaceTable() String { "org.freedesktop.UDisks2.PartitionTable" }
+
+fn IfacePartition() String { "org.freedesktop.UDisks2.Partition" }
+
+fn IfaceFilesystem() String { "org.freedesktop.UDisks2.Filesystem" }
+
+fn IfaceEncrypted() String { "org.freedesktop.UDisks2.Encrypted" }
+
+fn IfaceLoop() String { "org.freedesktop.UDisks2.Loop" }
+
+fn IfaceSwap() String { "org.freedesktop.UDisks2.Swapspace" }
+
+fn IfaceJob() String { "org.freedesktop.UDisks2.Job" }
+
+fn IfaceManager() String { "org.freedesktop.UDisks2.Manager" }
+
+fn Options(keys cells.List<String>, valuesValue cells.List<appcore.Variant>) appcore.Variant {
+    const builder = appcore.NewVariantBuilder("a{sv}")
+    for i in range(0, keys.Size(), 1) {
+        builder.AddEntry(appcore.VariantString(keys.At(i)), appcore.VariantVariant(valuesValue.At(i)))
+    }
+    return builder.End()
+}

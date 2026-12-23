@@ -1,0 +1,348 @@
+package main
+
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.collections as col
+import sinty.i18n
+import sinty.values
+import sit
+import std.format
+import texts
+
+/// The Disks application, shared by its windows and dialogs.
+struct DisksApp implements cells.Handle<DisksApp> {
+    host Option<sinty.AppHost>
+
+    fn Clone(self) DisksApp { DisksApp { host = self.host } }
+
+    fn Same(self, other DisksApp) bool { self.host.IsSome() == other.host.IsSome() }
+
+    fn IsNull(self) bool { self.host.IsNone() }
+
+    fn Id(self) u64 { 0 }
+
+    fn Host(self) sinty.AppHost { values.Must(self.host) }
+
+    fn Native(self) sit.Application { self.Host().Application.Native }
+
+    fn Hold(self) void { self.Host().Hold() }
+
+    fn Release(self) void { self.Host().Release() }
+
+    /// Creates a window of the application.
+    fn Window(self, title String, width i32, height i32) sinty.AppWindow { self.Host().NewWindow(title, width, height) }
+
+    fn AttachPending(self) bool {
+        discard self.host
+        attachWanted.With(fn(wanted bool) bool { wanted })
+    }
+
+    fn SetAttachPending(self, value bool) void {
+        discard self.host
+        attachWanted.Edit(fn(&wanted bool) void capture(value) { wanted = value })
+    }
+
+    fn AttachImage(self) void {
+        if self.Native().GetActiveWindow().IsNone() {
+            self.SetAttachPending(true)
+            self.ShowWindow()
+            return
+        }
+        self.ShowAttach()
+    }
+
+    fn ShowWindow(self) void {
+        const window = match self.Native().GetActiveWindow() {
+            Some(active): active
+            None: NewDisksWindow(self).base().Window
+        }
+        window.Present()
+        if !self.AttachPending() { return }
+        self.SetAttachPending(false)
+        const tries = values.NewIntVar(0)
+        const owner = self.Clone()
+        discard sit.AddTimeout(0, 200, fn() bool capture($owner, $tries) {
+            const shown = DisksWindowOf(owner.Native().GetActiveWindow())
+            if !shown.IsNull() && !shown.DisksClient().IsNull() {
+                owner.ShowAttach()
+                return false
+            }
+            tries.Set(tries.Get() + 1)
+            tries.Get() < 50
+        })
+    }
+
+    fn ShowAttach(self) void {
+        const window = DisksWindowOf(self.Native().GetActiveWindow())
+        if window.IsNull() || window.DisksClient().IsNull() { return }
+        const dialog = NewAttachImageDialog(self, window.DisksClient())
+        dialog.base.base().Window.SetTransientFor(window.base().Window)
+        dialog.base.base().OpenDialog()
+    }
+}
+
+fn NoDisksApp() DisksApp { DisksApp { host = .None } }
+
+@threadlocal
+var attachWanted bool = false
+
+@threadlocal
+var disksWindows col.Map<DisksWindow> = col.NewMap<DisksWindow>()
+
+@threadlocal
+var busyChecks col.Map<fn() bool> = col.NewMap<fn() bool>()
+
+fn windowKey(window sit.Window) String {
+    const id = window.Id()
+    format.U64(u64.From(id.Slot)) + ":" + format.U64(u64.From(id.Generation))
+}
+
+/// Remembers which window shows the drives, until it goes away.
+fn registerDisksWindow(shown DisksWindow) void {
+    const window = shown.base().Window
+    const key = windowKey(window)
+    const kept = shown.Clone()
+    disksWindows.Edit(fn(&windows col.Map<DisksWindow>) void capture(key, kept) { windows.Set(key, kept.Clone()) })
+    discard window.OnDestroy(fn() void capture($key) {
+        disksWindows.Edit(fn(&windows col.Map<DisksWindow>) void capture(key) { discard windows.Remove(key) })
+    })
+}
+
+/// Lets a dialog tell whether it still works on a device, until it goes away.
+fn registerBusyCheck(window sit.Window, $check fn() bool) void {
+    const key = windowKey(window)
+    var pending Option<fn() bool> = .Some($check)
+    busyChecks.Edit(fn(&checks col.Map<fn() bool>) void capture(key, &pending) {
+        const added = replace pending with .None else { return }
+        checks.Set(key, $added)
+    })
+    discard window.OnDestroy(fn() void capture($key) {
+        busyChecks.Edit(fn(&checks col.Map<fn() bool>) void capture(key) { discard checks.Remove(key) })
+    })
+}
+
+fn DisksWindowOf(window Option<sit.Window>) DisksWindow {
+    const shown = match window {
+        Some(found): windowKey(found)
+        None: ""
+    }
+    var result = NoDisksWindow()
+    disksWindows.With(fn(windows col.Map<DisksWindow>) void capture(shown, &result) {
+        discard windows.Visit(shown, fn(found DisksWindow) void capture(&result) { result = found.Clone() })
+    })
+    result
+}
+
+fn operationRunning() bool {
+    busyChecks.With(fn(checks col.Map<fn() bool>) bool {
+        var busy = false
+        checks.Each(fn(key String, check fn() bool) void capture(&busy) {
+            discard key
+            if check() { busy = true }
+        })
+        busy
+    })
+}
+
+struct disksState implements sinty.AppState<disksState> {
+    app DisksApp
+
+    fn Startup(&self, host sinty.AppHost) void {
+        DisksIntentsInstall(host, self.app)
+        const provider = sit.NewCssProvider()
+        provider.LoadFromString(DisksAppCss())
+        match sit.DisplayGetDefault() {
+            Some(display): sit.StyleContextAddProviderForDisplay(display, provider, sit.StyleProviderPriorityUser() + 1)
+            None: {}
+        }
+        const application = host.Application
+        application.SetMenubar(disksMenu())
+        const app = self.app.Clone()
+        discard host.AddCommand("attach-image", fn() void capture($app) { app.AttachImage() })
+        const quitting = self.app.Clone()
+        discard host.AddCommand("quit", fn() void capture($quitting) { closeWindows(quitting.Native()) })
+        discard host.AddCommand("settings", fn() void { discard sinty.OpenAppSettings("dev.sinty.disks") })
+        application.SetAccels("app.settings", ["<Control>comma"])
+        application.SetAccels("win.close", ["<Control>w"])
+        application.SetAccels("win.toggle-sidebar", ["F9"])
+        application.SetAccels("app.attach-image", ["<Control>o"])
+        application.SetAccels("app.quit", ["<Control>q"])
+    }
+
+    fn CommandLine(&self, arguments texts.List, directory String) Option<sinty.StartupRequest> {
+        if arguments.Contains("--attach-image") {
+            if self.app.Native().GetActiveWindow().IsSome() {
+                self.app.ShowAttach()
+                return .None
+            }
+            self.app.SetAttachPending(true)
+        }
+        sinty.CommandLineRequest(arguments, directory)
+    }
+
+    fn BuildPlan(&self, $request sinty.StartupRequest) sinty.StartupPlan<disksState> {
+        discard self.app
+        var plan = sinty.NewStartupPlan<disksState>(.Structured)
+        plan.Version = "disks-1"
+        match request.Kind {
+            Service: {
+                plan.Add(reached(sinty.MainTask<disksState>("ready", .Prepare,
+                    fn(&state disksState, context sinty.StartupContext) Result<void, sinty.StartupError> {
+                        discard state.app
+                        discard context.Cancelled()
+                        .Ok
+                    })))
+            }
+            _: {
+                plan.Add(reached(sinty.MainTask<disksState>("window", .Shell,
+                    fn(&state disksState, context sinty.StartupContext) Result<void, sinty.StartupError> {
+                        state.app.ShowWindow()
+                        context.SetWindow(state.app.Native().GetActiveWindow())
+                        .Ok
+                    })))
+            }
+        }
+        plan
+    }
+
+    fn HandleRequest(&self, $request sinty.StartupRequest) void {
+        discard request.Kind
+        self.app.ShowWindow()
+    }
+
+    fn PrepareMove(&self) Result<void, sinty.MigrationError> {
+        discard self.app
+        if !operationRunning() { return .Ok }
+        .Err(sinty.MigrationError {
+            Failure = .Unsupported Message = i18n.TrIn("singularity-disks", "Disks can move once the running disk operation is finished")
+        })
+    }
+
+    fn SaveModel(&self) sinty.Variant {
+        discard self.app
+        var model = sinty.NewVariantBuilder("a{sv}")
+        model.End()
+    }
+
+    fn RestoreModel(&self, model sinty.Variant) Result<void, sinty.MigrationError> {
+        discard self.app
+        discard model.Len()
+        .Ok
+    }
+
+    fn WindowKind(&self, window sit.Window) String {
+        discard self.app
+        if DisksWindowOf(.Some(window)).IsNull() { "" } else { "disks" }
+    }
+
+    fn SaveWindow(&self, window sit.Window) sinty.Variant {
+        const shown = DisksWindowOf(.Some(window))
+        if shown.IsNull() { return self.SaveModel() }
+        appcore.SintyVariant(shown.SaveMigration())
+    }
+
+    fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> {
+        if kind != "disks" { return .None }
+        for old in windowsOf(self.app.Native()).Items() {
+            if !DisksWindowOf(.Some(old)).IsNull() { old.Destroy() }
+        }
+        const window = NewDisksWindow(self.app)
+        window.RestoreMigration(appcore.VariantFromSinty(data))
+        .Some(window.base().Window)
+    }
+}
+
+fn reached($step sinty.StartupStep<disksState>) sinty.StartupStep<disksState> {
+    var declared = step
+    declared.Reaches(.ShellReady)
+    declared.Reaches(.ContentReady)
+    declared.Reaches(.Interactive)
+    declared
+}
+
+/// The windows of an application, copied so they can close while they are walked.
+fn windowsOf(application sit.Application) cells.List<sit.Window> {
+    const found = application.GetWindows()
+    const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { left.Same(right) })
+    for at in range(0, found.Len()) {
+        const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+        each.Add(taken)
+    }
+    each
+}
+
+fn closeWindows(application sit.Application) void {
+    for window in windowsOf(application).Items() { window.Close() }
+}
+
+fn disksMenu() sit.Menu {
+    const menu = sit.NewMenu()
+    const fileMenu = sit.NewMenu()
+    const f1 = sit.NewMenu()
+    f1.Append(.Some(i18n.TrIn("singularity-disks", "Attach Disk Image…")), .Some("app.attach-image"))
+    fileMenu.AppendSection(.None, f1)
+    const f2 = sit.NewMenu()
+    f2.Append(.Some(i18n.TrIn("singularity-disks", "Close Window")), .Some("win.close"))
+    f2.Append(.Some(i18n.TrIn("singularity-disks", "Quit")), .Some("app.quit"))
+    fileMenu.AppendSection(.None, f2)
+    menu.AppendSubmenu(.Some(i18n.TrIn("singularity-disks", "File")), fileMenu)
+    const editMenu = sit.NewMenu()
+    editMenu.Append(.Some(i18n.TrIn("singularity-disks", "Settings")), .Some("app.settings"))
+    menu.AppendSubmenu(.Some(i18n.TrIn("singularity-disks", "Edit")), editMenu)
+    const viewMenu = sit.NewMenu()
+    viewMenu.Append(.Some(i18n.TrIn("singularity-disks", "Toggle Sidebar")), .Some("win.toggle-sidebar"))
+    menu.AppendSubmenu(.Some(i18n.TrIn("singularity-disks", "View")), viewMenu)
+    const diskMenu = sit.NewMenu()
+    const d1 = sit.NewMenu()
+    d1.Append(.Some(i18n.TrIn("singularity-disks", "Format Disk…")), .Some("win.format-disk"))
+    diskMenu.AppendSection(.None, d1)
+    const d2 = sit.NewMenu()
+    d2.Append(.Some(i18n.TrIn("singularity-disks", "Create Disk Image…")), .Some("win.create-disk-image"))
+    d2.Append(.Some(i18n.TrIn("singularity-disks", "Restore Disk Image…")), .Some("win.restore-disk-image"))
+    d2.Append(.Some(i18n.TrIn("singularity-disks", "Benchmark Disk…")), .Some("win.benchmark-disk"))
+    diskMenu.AppendSection(.None, d2)
+    const d3 = sit.NewMenu()
+    d3.Append(.Some(i18n.TrIn("singularity-disks", "Drive Health…")), .Some("win.drive-health"))
+    d3.Append(.Some(i18n.TrIn("singularity-disks", "Drive Settings…")), .Some("win.drive-settings"))
+    d3.Append(.Some(i18n.TrIn("singularity-disks", "Standby Now")), .Some("win.standby"))
+    d3.Append(.Some(i18n.TrIn("singularity-disks", "Wake Up")), .Some("win.wake-up"))
+    diskMenu.AppendSection(.None, d3)
+    const d4 = sit.NewMenu()
+    d4.Append(.Some(i18n.TrIn("singularity-disks", "Eject")), .Some("win.eject"))
+    d4.Append(.Some(i18n.TrIn("singularity-disks", "Safely Remove")), .Some("win.safely-remove"))
+    d4.Append(.Some(i18n.TrIn("singularity-disks", "Detach Image")), .Some("win.detach-image"))
+    diskMenu.AppendSection(.None, d4)
+    menu.AppendSubmenu(.Some(i18n.TrIn("singularity-disks", "Disk")), diskMenu)
+    const volumeMenu = sit.NewMenu()
+    const v1 = sit.NewMenu()
+    v1.Append(.Some(i18n.TrIn("singularity-disks", "Mount")), .Some("win.mount"))
+    v1.Append(.Some(i18n.TrIn("singularity-disks", "Unmount")), .Some("win.unmount"))
+    v1.Append(.Some(i18n.TrIn("singularity-disks", "Unlock…")), .Some("win.unlock"))
+    v1.Append(.Some(i18n.TrIn("singularity-disks", "Lock")), .Some("win.lock"))
+    volumeMenu.AppendSection(.None, v1)
+    const v2 = sit.NewMenu()
+    v2.Append(.Some(i18n.TrIn("singularity-disks", "Create Partition…")), .Some("win.create-partition"))
+    v2.Append(.Some(i18n.TrIn("singularity-disks", "Format Volume…")), .Some("win.format-volume"))
+    v2.Append(.Some(i18n.TrIn("singularity-disks", "Edit Partition…")), .Some("win.edit-partition"))
+    v2.Append(.Some(i18n.TrIn("singularity-disks", "Resize…")), .Some("win.resize"))
+    v2.Append(.Some(i18n.TrIn("singularity-disks", "Delete Partition…")), .Some("win.delete-partition"))
+    volumeMenu.AppendSection(.None, v2)
+    const v3 = sit.NewMenu()
+    v3.Append(.Some(i18n.TrIn("singularity-disks", "Rename…")), .Some("win.rename"))
+    v3.Append(.Some(i18n.TrIn("singularity-disks", "Mount Options…")), .Some("win.mount-options"))
+    v3.Append(.Some(i18n.TrIn("singularity-disks", "Change Passphrase…")), .Some("win.change-passphrase"))
+    v3.Append(.Some(i18n.TrIn("singularity-disks", "Check Filesystem")), .Some("win.check-filesystem"))
+    v3.Append(.Some(i18n.TrIn("singularity-disks", "Repair Filesystem…")), .Some("win.repair-filesystem"))
+    volumeMenu.AppendSection(.None, v3)
+    const v4 = sit.NewMenu()
+    v4.Append(.Some(i18n.TrIn("singularity-disks", "Create Image of Volume…")), .Some("win.create-volume-image"))
+    v4.Append(.Some(i18n.TrIn("singularity-disks", "Restore Image to Volume…")), .Some("win.restore-volume-image"))
+    v4.Append(.Some(i18n.TrIn("singularity-disks", "Benchmark Volume…")), .Some("win.benchmark-volume"))
+    volumeMenu.AppendSection(.None, v4)
+    menu.AppendSubmenu(.Some(i18n.TrIn("singularity-disks", "Volume")), volumeMenu)
+    menu
+}
+
+fn DisksAppCss() String { "\n.disks-info > label.dim-label {\n    font-weight: 500;\n}\n\n.disks-volume-bar {\n    min-height: 96px;\n}\n\n.disks-volume-bar:focus-visible {\n    outline: 2px solid alpha(@accent_bg_color, 0.6);\n    outline-offset: 2px;\n    border-radius: 10px;\n}\n\n.disks-fs-list checkbutton {\n    padding: 6px 4px;\n}\n\n.disks-job {\n    padding: 10px 12px;\n    border-radius: 12px;\n    background-color: alpha(@accent_bg_color, 0.10);\n}\n\n.disks-attributes label {\n    font-feature-settings: \"tnum\";\n}\n\n.disks-chart {\n    padding: 4px 0;\n}\n" }

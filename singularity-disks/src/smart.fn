@@ -1,0 +1,776 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.disks
+import sinty.fibers
+import sinty.i18n
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct smartDialogData {
+    drive disks.UObject
+    nvme bool
+    lifeKnown bool
+    lifeUsed u32
+    lifeWritten u64
+    assessment Option<sit.Label>
+    assessmentDetail Option<sit.Label>
+    summary Option<sit.Grid>
+    attributes Option<sit.Grid>
+    testStatus Option<sit.Label>
+    testProgress Option<sit.ProgressBar>
+    testButton Option<sit.Button>
+    abortButton Option<sit.Button>
+    refreshButton Option<sit.Button>
+    enabledSwitch Option<sit.Switch>
+    errorLabel Option<sit.Label>
+    changedHandler u64
+    client disks.UDisksClient
+}
+
+struct SmartDialog implements cells.Handle<SmartDialog> {
+    native Option<sinty.AppDialog>
+    cell cells.Cell<smartDialogData>
+
+    fn Clone(self) SmartDialog { SmartDialog { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other SmartDialog) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppDialog { values.Must(self.native) }
+
+    fn Drive(self) disks.UObject { cells.Read(self.cell, fn(data smartDialogData) disks.UObject { data.drive.Clone() }) }
+
+    fn SetDrive(self, value disks.UObject) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.drive = value.Clone() }) }
+
+    fn Nvme(self) bool { cells.Read(self.cell, fn(data smartDialogData) bool { data.nvme }) }
+
+    fn SetNvme(self, value bool) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.nvme = value }) }
+
+    fn LifeKnown(self) bool { cells.Read(self.cell, fn(data smartDialogData) bool { data.lifeKnown }) }
+
+    fn SetLifeKnown(self, value bool) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.lifeKnown = value }) }
+
+    fn LifeUsed(self) u32 { cells.Read(self.cell, fn(data smartDialogData) u32 { data.lifeUsed }) }
+
+    fn SetLifeUsed(self, value u32) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.lifeUsed = value }) }
+
+    fn LifeWritten(self) u64 { cells.Read(self.cell, fn(data smartDialogData) u64 { data.lifeWritten }) }
+
+    fn SetLifeWritten(self, value u64) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.lifeWritten = value }) }
+
+    fn Assessment(self) sit.Label { cells.Read(self.cell, fn(data smartDialogData) sit.Label { values.Must(data.assessment) }) }
+
+    fn SetAssessment(self, value sit.Label) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.assessment = .Some(value) }) }
+
+    fn AssessmentDetail(self) sit.Label { cells.Read(self.cell, fn(data smartDialogData) sit.Label { values.Must(data.assessmentDetail) }) }
+
+    fn SetAssessmentDetail(self, value sit.Label) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.assessmentDetail = .Some(value) }) }
+
+    fn Summary(self) sit.Grid { cells.Read(self.cell, fn(data smartDialogData) sit.Grid { values.Must(data.summary) }) }
+
+    fn SetSummary(self, value sit.Grid) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.summary = .Some(value) }) }
+
+    fn Attributes(self) sit.Grid { cells.Read(self.cell, fn(data smartDialogData) sit.Grid { values.Must(data.attributes) }) }
+
+    fn SetAttributes(self, value sit.Grid) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.attributes = .Some(value) }) }
+
+    fn TestStatus(self) sit.Label { cells.Read(self.cell, fn(data smartDialogData) sit.Label { values.Must(data.testStatus) }) }
+
+    fn SetTestStatus(self, value sit.Label) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.testStatus = .Some(value) }) }
+
+    fn TestProgress(self) sit.ProgressBar { cells.Read(self.cell, fn(data smartDialogData) sit.ProgressBar { values.Must(data.testProgress) }) }
+
+    fn SetTestProgress(self, value sit.ProgressBar) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.testProgress = .Some(value) }) }
+
+    fn TestButton(self) sit.Button { cells.Read(self.cell, fn(data smartDialogData) sit.Button { values.Must(data.testButton) }) }
+
+    fn SetTestButton(self, value sit.Button) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.testButton = .Some(value) }) }
+
+    fn AbortButton(self) sit.Button { cells.Read(self.cell, fn(data smartDialogData) sit.Button { values.Must(data.abortButton) }) }
+
+    fn SetAbortButton(self, value sit.Button) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.abortButton = .Some(value) }) }
+
+    fn RefreshButton(self) sit.Button { cells.Read(self.cell, fn(data smartDialogData) sit.Button { values.Must(data.refreshButton) }) }
+
+    fn SetRefreshButton(self, value sit.Button) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.refreshButton = .Some(value) }) }
+
+    fn EnabledSwitch(self) sit.Switch { cells.Read(self.cell, fn(data smartDialogData) sit.Switch { values.Must(data.enabledSwitch) }) }
+
+    fn SetEnabledSwitch(self, value sit.Switch) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.enabledSwitch = .Some(value) }) }
+
+    fn ErrorLabel(self) sit.Label { cells.Read(self.cell, fn(data smartDialogData) sit.Label { values.Must(data.errorLabel) }) }
+
+    fn SetErrorLabel(self, value sit.Label) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.errorLabel = .Some(value) }) }
+
+    fn ChangedHandler(self) u64 { cells.Read(self.cell, fn(data smartDialogData) u64 { data.changedHandler }) }
+
+    fn SetChangedHandler(self, value u64) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.changedHandler = value }) }
+
+    fn Client(self) disks.UDisksClient { cells.Read(self.cell, fn(data smartDialogData) disks.UDisksClient { data.client.Clone() }) }
+
+    fn SetClient(self, value disks.UDisksClient) void { self.cell.Edit(fn(&data smartDialogData) void capture(value) { data.client = value.Clone() }) }
+
+    fn Iface(self) String {
+        return IfaceNvme() if self.Nvme() else IfaceAta()
+    }
+
+    fn ShowError(self, e values.Fault) void {
+        self.ErrorLabel().SetLabel(DisksWindowDescribeError(e))
+        self.ErrorLabel().SetVisible(true)
+    }
+
+    fn AddSummary(self, row i32, key String, valueValue String) void {
+        const k = sit.NewLabel(key)
+        k.SetXalign(1)
+        k.AddCssClass("dim-label")
+        const v = sit.NewLabel(valueValue)
+        v.SetXalign(0)
+        v.SetSelectable(true)
+        v.SetWrap(true)
+        v.SetHexpand(true)
+        self.Summary().Attach(k, 0, row, 1, 1)
+        self.Summary().Attach(v, 1, row, 1, 1)
+    }
+
+    fn Sync(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Summary().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Summary().Remove(values.Must(child))
+        }
+        const i = self.Iface()
+        const updated = self.Drive().U64(i, "SmartUpdated")
+        const temp = values.RealOfU64(self.Drive().U64(i, "SmartTemperature")) if self.Nvme() else self.Drive().Dbl(i, "SmartTemperature")
+        const status = self.Drive().Str(i, "SmartSelftestStatus")
+        var row = 0
+        if self.Nvme() {
+            const warnings = self.Drive().Prop(i, "SmartCriticalWarning")
+            const list = warnings.GetStrv() if !warnings.IsNull() else cells.Texts()
+            if list.Size() == 0 {
+                self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "The drive is healthy"))
+                self.AssessmentDetail().SetLabel(i18n.TrIn("singularity-disks", "No critical warnings reported by the controller."))
+            } else {
+                self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "The drive reports a problem"))
+                self.AssessmentDetail().SetLabel(cells.Join(", ", self.NvmeWarnings(list)))
+            }
+            const hours = self.Drive().U64(i, "SmartPowerOnHours")
+            if hours > 0 {
+                const before = row
+                row += 1
+                self.AddSummary(before, i18n.TrIn("singularity-disks", "Powered On"), FormatDuration(values.LongOfU64(hours) * 3600))
+            }
+            if self.LifeKnown() {
+                const before = row
+                row += 1
+                self.AddSummary(before, i18n.TrIn("singularity-disks", "Life Remaining"), format.U32(values.SubU32(u32.From(100), values.MinUint(self.LifeUsed(), 100))) + "%")
+                const before2 = row
+                row += 1
+                self.AddSummary(before2, i18n.TrIn("singularity-disks", "Total Written"), FormatSize(self.LifeWritten()))
+                const left = FormatWritesLeft(self.LifeWritten(), self.LifeUsed())
+                if left > 0 {
+                    const before3 = row
+                    row += 1
+                    self.AddSummary(before3, i18n.TrIn("singularity-disks", "Estimated Writes Left"), FormatSize(left))
+                }
+            }
+        } else {
+            const supported = self.Drive().Flag(i, "SmartSupported")
+            const failing = self.Drive().Flag(i, "SmartFailing")
+            const bad = self.Drive().I64(i, "SmartNumBadSectors")
+            const failingAttrs = self.Drive().I64(i, "SmartNumAttributesFailing")
+            if supported && self.Drive().Flag(i, "SmartEnabled") && updated == 0 {
+                self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "Reading health data"))
+                self.AssessmentDetail().SetLabel(i18n.TrIn("singularity-disks", "This takes a moment."))
+            } else {
+                if !supported {
+                    self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "Health data not available"))
+                    self.AssessmentDetail().SetLabel(i18n.TrIn("singularity-disks", "This drive does not support self-monitoring."))
+                } else {
+                    if !self.Drive().Flag(i, "SmartEnabled") {
+                        self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "Monitoring is turned off"))
+                        self.AssessmentDetail().SetLabel(i18n.TrIn("singularity-disks", "Turn on monitoring to read the health of this drive."))
+                    } else {
+                        if failing {
+                            self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "The drive is likely to fail soon"))
+                            self.AssessmentDetail().SetLabel(i18n.TrIn("singularity-disks", "Copy your data to another drive and replace this one."))
+                        } else {
+                            if failingAttrs > 0 {
+                                self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "The drive shows signs of wear"))
+                                self.AssessmentDetail().SetLabel(i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld attribute is below its safe limit.", "%lld attributes are below their safe limit.", values.IntOfU64(values.UlongOfI64(failingAttrs))), format.I64(failingAttrs)))
+                            } else {
+                                if bad > 0 {
+                                    self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "The drive is healthy, with bad sectors"))
+                                    self.AssessmentDetail().SetLabel(i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld bad sector was found and replaced.", "%lld bad sectors were found and replaced.", values.IntOfU64(values.UlongOfI64(bad))), format.I64(bad)))
+                                } else {
+                                    self.Assessment().SetLabel(i18n.TrIn("singularity-disks", "The drive is healthy"))
+                                    self.AssessmentDetail().SetLabel(i18n.TrIn("singularity-disks", "All attributes are within their safe limits."))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            const seconds = self.Drive().U64(i, "SmartPowerOnSeconds")
+            if seconds > 0 {
+                const before = row
+                row += 1
+                self.AddSummary(before, i18n.TrIn("singularity-disks", "Powered On"), FormatDuration(values.LongOfU64(seconds)))
+            }
+            if bad >= 0 && supported {
+                const before = row
+                row += 1
+                self.AddSummary(before, i18n.TrIn("singularity-disks", "Bad Sectors"), format.I64(bad))
+            }
+            if !self.EnabledSwitch().IsNull() && self.EnabledSwitch().GetActive() != self.Drive().Flag(i, "SmartEnabled") {
+                self.EnabledSwitch().SetActive(self.Drive().Flag(i, "SmartEnabled"))
+            }
+        }
+        if temp > 0.0 {
+            const before = row
+            row += 1
+            self.AddSummary(before, i18n.TrIn("singularity-disks", "Temperature"), FormatTemperature(temp))
+        }
+        if updated > 0 {
+            const whenValue = platform.DateTimeFromUnixLocal(values.LongOfU64(updated))
+            const before = row
+            row += 1
+            self.AddSummary(before, i18n.TrIn("singularity-disks", "Last Read"), whenValue.Format("%-d %b %Y, %H:%M"))
+        }
+        const remaining = values.IntOfI64(self.Drive().I64(i, "SmartSelftestPercentRemaining"))
+        const running = status == "inprogress"
+        self.TestStatus().SetLabel(i18n.Fill1(i18n.TrIn("singularity-disks", "Self-Test: %s"), self.TestLabel(status)))
+        self.TestProgress().SetVisible(running)
+        if running && remaining >= 0 {
+            self.TestProgress().SetFraction(f64.From(100 - remaining) / 100.0)
+        }
+        self.AbortButton().SetVisible(running)
+        self.TestButton().SetSensitive(!running && (self.Nvme() || self.Drive().Flag(i, "SmartEnabled")))
+        self.RefreshButton().SetSensitive(self.Nvme() || self.Drive().Flag(i, "SmartEnabled"))
+    }
+
+    fn NvmeWarnings(self, list cells.List<String>) cells.List<String> {
+        var outList = cells.Texts()
+        for w in list.Items() {
+            if w == "spare" {
+                outList.Add(i18n.TrIn("singularity-disks", "spare capacity is low"))
+            }
+            if w == "temperature" {
+                outList.Add(i18n.TrIn("singularity-disks", "temperature is out of range"))
+            }
+            if w == "degraded" {
+                outList.Add(i18n.TrIn("singularity-disks", "reliability is degraded"))
+            }
+            if w == "readonly" {
+                outList.Add(i18n.TrIn("singularity-disks", "the drive became read-only"))
+            }
+            if w == "volatile_mem" {
+                outList.Add(i18n.TrIn("singularity-disks", "the backup memory failed"))
+            }
+            if w == "pmr_readonly" {
+                outList.Add(i18n.TrIn("singularity-disks", "persistent memory is read-only"))
+            }
+            if w != "spare" && w != "temperature" && w != "degraded" && w != "readonly" && w != "volatile_mem" && w != "pmr_readonly" {
+                outList.Add(strings.Copy(w))
+            }
+        }
+        return outList.Copy()
+    }
+
+    fn TestLabel(self, status String) String {
+        if status == "success" return i18n.TrIn("singularity-disks", "Last test passed")
+        if status == "aborted" return i18n.TrIn("singularity-disks", "Last test was stopped")
+        if status == "interrupted" return i18n.TrIn("singularity-disks", "Last test was interrupted")
+        if status == "fatal" return i18n.TrIn("singularity-disks", "Last test did not complete")
+        if status == "error_unknown" || status == "error" return i18n.TrIn("singularity-disks", "Last test failed")
+        if status == "error_electrical" return i18n.TrIn("singularity-disks", "Last test failed (electrical)")
+        if status == "error_servo" return i18n.TrIn("singularity-disks", "Last test failed (servo)")
+        if status == "error_read" return i18n.TrIn("singularity-disks", "Last test failed (read)")
+        if status == "error_handling" return i18n.TrIn("singularity-disks", "Last test failed (damage)")
+        if status == "inprogress" return i18n.TrIn("singularity-disks", "Running")
+        if status == "" return i18n.TrIn("singularity-disks", "Never run")
+        return strings.Copy(status)
+    }
+
+    fn ShowTestMenu(self) void {
+        const anchor = self.TestButton().GetParent()
+        const menu = sinty.NewContextMenu(values.Must(anchor))
+        var bounds = sit.WidgetBounds { X = 0.0 Y = 0.0 Width = 0.0 Height = 0.0 }
+        const found = self.TestButton().ComputeBounds(values.Must(anchor))
+        match found {
+            Some(place): {
+                bounds = place
+            }
+            None: {}
+        }
+        if !found.IsNone() {
+            menu.Popover.SetPointingTo(.Some(sit.Rectangle { X = values.IntOfF64(bounds.X) Y = values.IntOfF64(bounds.Y) Width = values.IntOfF64(bounds.Width) Height = values.IntOfF64(bounds.Height) }))
+        }
+        const owner2 = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-disks", "Short Test (a few minutes)"), "", fn() void capture($owner2) {
+            const owner = owner2.Clone()
+            fibers.Start(fn() void capture($owner) {
+                owner.StartTest("short")
+            })
+        })
+        const owner4 = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-disks", "Extended Test (may take hours)"), "", fn() void capture($owner4) {
+            const owner3 = owner4.Clone()
+            fibers.Start(fn() void capture($owner3) {
+                owner3.StartTest("extended")
+            })
+        })
+        if !self.Nvme() {
+            const owner6 = self.Clone()
+            menu.AddItem(i18n.TrIn("singularity-disks", "Conveyance Test"), "", fn() void capture($owner6) {
+                const owner5 = owner6.Clone()
+                fibers.Start(fn() void capture($owner5) {
+                    owner5.StartTest("conveyance")
+                })
+            })
+        }
+        DisksWindowShowMenu(menu)
+    }
+
+    fn StartTest(self, typeValue String) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Drive().Call(self.Iface(), "SmartSelftestStart", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(typeValue), disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            self.Refresh()
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(e)
+            }
+            None: {}
+        }
+    }
+
+    fn AbortTest(self) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Drive().Call(self.Iface(), "SmartSelftestAbort", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(e)
+            }
+            None: {}
+        }
+    }
+
+    fn SetEnabled(self, on bool) void {
+        if on == self.Drive().Flag(IfaceAta(), "SmartEnabled") return
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Drive().Call(IfaceAta(), "SmartSetEnabled", appcore.VariantTuple(appcore.VariantsOf([appcore.VariantBoolean(on), disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            self.LoadAttributes()
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(e)
+                self.EnabledSwitch().SetActive(self.Drive().Flag(IfaceAta(), "SmartEnabled"))
+            }
+            None: {}
+        }
+    }
+
+    fn Refresh(self) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Drive().Call(self.Iface(), "SmartUpdate", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            self.ErrorLabel().SetVisible(false)
+            break
+        }
+        match failure {
+            Some(e): {
+                self.ShowError(e)
+            }
+            None: {}
+        }
+        self.LoadAttributes()
+    }
+
+    fn Header(self, titles cells.List<String>) void {
+        for c in range(0, titles.Size(), 1) {
+            const l = sit.NewLabel(titles.At(c))
+            l.SetXalign(0)
+            l.AddCssClass("heading")
+            l.AddCssClass("caption")
+            self.Attributes().Attach(l, c, 0, 1, 1)
+        }
+    }
+
+    fn Cell(self, colValue i32, row i32, text String, dim bool, css Option<String>) void {
+        const l = sit.NewLabel(text)
+        l.SetXalign(0)
+        l.SetSelectable(true)
+        if dim {
+            l.AddCssClass("dim-label")
+        }
+        if !css.IsNone() {
+            l.AddCssClass(cells.OrEmpty(css))
+        }
+        self.Attributes().Attach(l, colValue, row, 1, 1)
+    }
+
+    fn LoadAttributes(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Attributes().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Attributes().Remove(values.Must(child))
+        }
+        if !self.Nvme() && !self.Drive().Flag(IfaceAta(), "SmartEnabled") return
+        var reply = appcore.NoVariant()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Drive().Call(self.Iface(), "SmartGetAttributes", appcore.VariantTuple(appcore.VariantsOf([disks.EmptyOptions()])), -1) else fault {
+                failure = .Some(fault)
+                break
+            }
+            reply = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                self.Cell(0, 0, DisksWindowDescribeError(e), true, .None)
+                return
+            }
+            None: {}
+        }
+        if self.Nvme() {
+            self.Header(cells.TextsOf([i18n.TrIn("singularity-disks", "Attribute"), i18n.TrIn("singularity-disks", "Value")]))
+            const dict = reply.GetChildValue(0)
+            const used = dict.LookupValue("percent_used", "y")
+            const written = dict.LookupValue("total_data_written", "t")
+            self.SetLifeKnown(!used.IsNull() && !written.IsNull())
+            if self.LifeKnown() {
+                self.SetLifeUsed(used.GetUint32())
+                self.SetLifeWritten(written.GetUint64())
+                self.Sync()
+            }
+            var row = 1
+            for key in SmartDialogNvmeKeys().Items() {
+                const val = dict.LookupValue(key, "")
+                if val.IsNull() continue
+                self.Cell(0, row, cells.OrEmpty(self.NvmeName(key)), false, .None)
+                self.Cell(1, row, self.NvmeValue(key, val), true, .None)
+                row += 1
+            }
+            return
+        }
+        self.Header(cells.TextsOf([i18n.TrIn("singularity-disks", "ID"), i18n.TrIn("singularity-disks", "Attribute"), i18n.TrIn("singularity-disks", "Value"), i18n.TrIn("singularity-disks", "Normalized"), i18n.TrIn("singularity-disks", "Threshold"), i18n.TrIn("singularity-disks", "Worst"), i18n.TrIn("singularity-disks", "Assessment")]))
+        const list = reply.GetChildValue(0)
+        var n u64 = 0
+        while n < values.UlongOfI32(list.NChildren()) {
+            const item = list.GetChildValue(values.IntOfU64(n))
+            const id = values.ByteOfU32(item.GetChildValue(0).GetUint32())
+            const name = item.GetChildValue(1).GetString()
+            const flags = values.UshortOfU32(item.GetChildValue(2).GetUint32())
+            const valueValue = item.GetChildValue(3).GetInt32()
+            const worst = item.GetChildValue(4).GetInt32()
+            const threshold = item.GetChildValue(5).GetInt32()
+            const pretty = item.GetChildValue(6).GetInt64()
+            const unit = item.GetChildValue(7).GetInt32()
+            const row = values.IntOfU64(n) + 1
+            const prefail = (i32.From(flags) & 1) != 0
+            var verdict = i18n.TrIn("singularity-disks", "OK")
+            var css Option<String> = .None
+            if valueValue > 0 && threshold > 0 && valueValue <= threshold {
+                verdict = i18n.TrIn("singularity-disks", "Failing") if prefail else i18n.TrIn("singularity-disks", "Worn Out")
+                css = .Some("error")
+            } else {
+                if worst > 0 && threshold > 0 && worst <= threshold {
+                    verdict = i18n.TrIn("singularity-disks", "Failed in the Past")
+                    css = .Some("warning")
+                }
+            }
+            self.Cell(0, row, format.U8(id), true, .None)
+            self.Cell(1, row, self.AttributeName(name), false, .None)
+            self.Cell(2, row, self.PrettyValue(pretty, unit), false, .None)
+            self.Cell(3, row, format.I32(valueValue) if valueValue >= 0 else i18n.TrIn("singularity-disks", "N/A"), true, .None)
+            self.Cell(4, row, format.I32(threshold) if threshold >= 0 else i18n.TrIn("singularity-disks", "N/A"), true, .None)
+            self.Cell(5, row, format.I32(worst) if worst >= 0 else i18n.TrIn("singularity-disks", "N/A"), true, .None)
+            self.Cell(6, row, verdict, false, css)
+            n = values.AddU64(n, 1)
+        }
+    }
+
+    fn PrettyValue(self, pretty i64, unit i32) String {
+        if unit == 2 {
+            return i18n.Fill1(i18n.TrIn("singularity-disks", "%lld ms"), format.I64(pretty)) if pretty < 1000 else FormatDuration(pretty / 1000)
+        }
+        if unit == 3 {
+            return i18n.Fill1(i18n.TrNIn("singularity-disks", "%lld sector", "%lld sectors", values.IntOfU64(values.UlongOfI64(pretty))), format.I64(pretty))
+        }
+        if unit == 4 return FormatTemperature(values.RealOfI64(pretty) / 1000.0)
+        return format.I64(pretty)
+    }
+
+    fn AttributeName(self, key String) String {
+        if key == "raw-read-error-rate" return i18n.TrIn("singularity-disks", "Read Error Rate")
+        if key == "throughput-performance" return i18n.TrIn("singularity-disks", "Throughput Performance")
+        if key == "spin-up-time" return i18n.TrIn("singularity-disks", "Spin-Up Time")
+        if key == "start-stop-count" return i18n.TrIn("singularity-disks", "Start/Stop Count")
+        if key == "reallocated-sector-count" return i18n.TrIn("singularity-disks", "Reallocated Sectors")
+        if key == "seek-error-rate" return i18n.TrIn("singularity-disks", "Seek Error Rate")
+        if key == "power-on-hours" return i18n.TrIn("singularity-disks", "Power-On Hours")
+        if key == "spin-retry-count" return i18n.TrIn("singularity-disks", "Spin Retry Count")
+        if key == "power-cycle-count" return i18n.TrIn("singularity-disks", "Power Cycles")
+        if key == "temperature-celsius-2" || key == "temperature-celsius" || key == "airflow-temperature-celsius" {
+            return i18n.TrIn("singularity-disks", "Temperature")
+        }
+        if key == "reallocated-event-count" return i18n.TrIn("singularity-disks", "Reallocation Events")
+        if key == "current-pending-sector" return i18n.TrIn("singularity-disks", "Pending Sectors")
+        if key == "offline-uncorrectable" return i18n.TrIn("singularity-disks", "Uncorrectable Sectors")
+        if key == "udma-crc-error-count" return i18n.TrIn("singularity-disks", "Cable Errors")
+        if key == "power-off-retract-count" return i18n.TrIn("singularity-disks", "Emergency Head Retracts")
+        if key == "load-cycle-count" return i18n.TrIn("singularity-disks", "Load Cycles")
+        if key == "wear-leveling-count" return i18n.TrIn("singularity-disks", "Wear Leveling")
+        if key == "total-lbas-written" return i18n.TrIn("singularity-disks", "Total Written")
+        if key == "total-lbas-read" return i18n.TrIn("singularity-disks", "Total Read")
+        return strings.Copy(key)
+    }
+
+    fn NvmeName(self, key String) Option<String> {
+        if key == "avail_spare" return .Some(i18n.TrIn("singularity-disks", "Available Spare"))
+        if key == "spare_thresh" return .Some(i18n.TrIn("singularity-disks", "Spare Threshold"))
+        if key == "percent_used" return .Some(i18n.TrIn("singularity-disks", "Life Used"))
+        if key == "total_data_read" return .Some(i18n.TrIn("singularity-disks", "Total Read"))
+        if key == "total_data_written" return .Some(i18n.TrIn("singularity-disks", "Total Written"))
+        if key == "ctrl_busy_time" return .Some(i18n.TrIn("singularity-disks", "Busy Time"))
+        if key == "power_cycles" return .Some(i18n.TrIn("singularity-disks", "Power Cycles"))
+        if key == "unsafe_shutdowns" return .Some(i18n.TrIn("singularity-disks", "Unsafe Shutdowns"))
+        if key == "media_errors" return .Some(i18n.TrIn("singularity-disks", "Media Errors"))
+        if key == "num_err_log_entries" return .Some(i18n.TrIn("singularity-disks", "Error Log Entries"))
+        if key == "wctemp" return .Some(i18n.TrIn("singularity-disks", "Warning Temperature"))
+        if key == "cctemp" return .Some(i18n.TrIn("singularity-disks", "Critical Temperature"))
+        if key == "warning_temp_time" return .Some(i18n.TrIn("singularity-disks", "Time Above Warning Temperature"))
+        if key == "critical_temp_time" return .Some(i18n.TrIn("singularity-disks", "Time Above Critical Temperature"))
+        return .None
+    }
+
+    fn NvmeValue(self, key String, val appcore.Variant) String {
+        var n u64 = 0
+        if val.IsOfType("y") {
+            n = u64.From(val.GetUint32())
+        } else {
+            if val.IsOfType("q") {
+                n = u64.From(val.GetUint32())
+            } else {
+                if val.IsOfType("u") {
+                    n = u64.From(val.GetUint32())
+                } else {
+                    if val.IsOfType("t") {
+                        n = val.GetUint64()
+                    } else {
+                        if val.IsOfType("i") {
+                            n = values.UlongOfI32(val.GetInt32())
+                        } else {
+                            if val.IsOfType("x") {
+                                n = values.UlongOfI64(val.GetInt64())
+                            } else {
+                                return val.Print(false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if key == "avail_spare" || key == "spare_thresh" || key == "percent_used" return format.U64(n) + "%"
+        if key == "total_data_read" || key == "total_data_written" return FormatSize(n)
+        if key == "ctrl_busy_time" || key == "warning_temp_time" || key == "critical_temp_time" {
+            return FormatDuration(values.LongOfU64(n) * 60)
+        }
+        if key == "wctemp" || key == "cctemp" return FormatTemperature(values.RealOfU64(n))
+        return FormatGroupDigits(n)
+    }
+}
+
+fn NoSmartDialog() SmartDialog { SmartDialog { native = .None cell = cells.NullCell<smartDialogData>() } }
+
+fn smartDialogFields() smartDialogData {
+
+    smartDialogData {
+        drive = disks.NoUObject()
+        nvme = false
+        lifeKnown = false
+        lifeUsed = 0
+        lifeWritten = 0
+        assessment = .None
+        assessmentDetail = .None
+        summary = .None
+        attributes = .None
+        testStatus = .None
+        testProgress = .None
+        testButton = .None
+        abortButton = .None
+        refreshButton = .None
+        enabledSwitch = .None
+        errorLabel = .None
+        changedHandler = 0
+        client = disks.NoUDisksClient()
+    }
+}
+
+fn freshSmartDialog(app sit.Application) SmartDialog {
+    const base = sinty.NewApplicationDialog(.Some(app), "", 520, true)
+    SmartDialog { native = .Some(base) cell = cells.NewCell(smartDialogFields()) }
+}
+
+fn NewSmartDialog(app DisksApp, client disks.UDisksClient, drive disks.UObject) SmartDialog {
+    const made = freshSmartDialog(app.Native())
+    made.base().Window.SetTransientFor(values.Must(DialogParent(app.Native(), made.base().Window)))
+    made.SetDrive(drive.Clone())
+    made.SetClient(client.Clone())
+    made.SetNvme(drive.Has(IfaceNvme()))
+    made.base().Window.SetTitle(i18n.TrIn("singularity-disks", "Drive Health"))
+    made.base().Window.SetDefaultSize(740, 560)
+    const box = sit.NewBox(sit.Orientation.Vertical, 14)
+    box.SetMarginTop(8)
+    box.SetMarginBottom(16)
+    box.SetMarginStart(20)
+    box.SetMarginEnd(20)
+    const head = sit.NewBox(sit.Orientation.Horizontal, 14)
+    const textsValue = sit.NewBox(sit.Orientation.Vertical, 2)
+    textsValue.SetHexpand(true)
+    made.SetAssessment(sit.NewLabel(""))
+    made.Assessment().SetXalign(0)
+    made.Assessment().AddCssClass("title-3")
+    made.SetAssessmentDetail(sit.NewLabel(""))
+    made.AssessmentDetail().SetXalign(0)
+    made.AssessmentDetail().SetWrap(true)
+    made.AssessmentDetail().AddCssClass("dim-label")
+    textsValue.Append(made.Assessment())
+    textsValue.Append(made.AssessmentDetail())
+    head.Append(textsValue)
+    if !made.Nvme() {
+        const toggle = sit.NewBox(sit.Orientation.Horizontal, 8)
+        toggle.SetValign(sit.Align.Center)
+        toggle.Append(sit.NewLabel(i18n.TrIn("singularity-disks", "Monitoring")))
+        made.SetEnabledSwitch(sit.NewSwitch())
+        made.EnabledSwitch().SetActive(drive.Flag(IfaceAta(), "SmartEnabled"))
+        const owner2 = made.Clone()
+        discard made.EnabledSwitch().OnNotify("active", fn() void capture($owner2) {
+            const owner = owner2.Clone()
+            fibers.Start(fn() void capture($owner) {
+                owner.SetEnabled(owner.EnabledSwitch().GetActive())
+            })
+        })
+        toggle.Append(made.EnabledSwitch())
+        head.Append(toggle)
+    }
+    box.Append(head)
+    made.SetSummary(sit.NewGrid())
+    made.Summary().AddCssClass("disks-info")
+    made.Summary().SetColumnSpacing(16)
+    made.Summary().SetRowSpacing(6)
+    box.Append(made.Summary())
+    const testBox = sit.NewBox(sit.Orientation.Horizontal, 8)
+    made.SetTestStatus(sit.NewLabel(""))
+    made.TestStatus().SetXalign(0)
+    made.TestStatus().SetHexpand(true)
+    made.TestStatus().SetWrap(true)
+    testBox.Append(made.TestStatus())
+    made.SetRefreshButton(sit.NewButtonFromIconName("view-refresh-symbolic"))
+    made.RefreshButton().SetTooltipText(i18n.TrIn("singularity-disks", "Read Health Data Again"))
+    const owner2 = made.Clone()
+    discard made.RefreshButton().OnClicked(fn() void capture($owner2) {
+        const owner = owner2.Clone()
+        fibers.Start(fn() void capture($owner) {
+            owner.Refresh()
+        })
+    })
+    testBox.Append(made.RefreshButton())
+    made.SetAbortButton(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Stop Test")))
+    const owner4 = made.Clone()
+    discard made.AbortButton().OnClicked(fn() void capture($owner4) {
+        const owner3 = owner4.Clone()
+        fibers.Start(fn() void capture($owner3) {
+            owner3.AbortTest()
+        })
+    })
+    testBox.Append(made.AbortButton())
+    made.SetTestButton(sit.NewButtonWithLabel(i18n.TrIn("singularity-disks", "Run Self-Test")))
+    made.TestButton().AddCssClass("suggested-action")
+    const owner5 = made.Clone()
+    discard made.TestButton().OnClicked(fn() void capture($owner5) { discard owner5.ShowTestMenu() })
+    testBox.Append(made.TestButton())
+    box.Append(testBox)
+    made.SetTestProgress(sit.NewProgressBar())
+    box.Append(made.TestProgress())
+    made.SetErrorLabel(sit.NewLabel(""))
+    made.ErrorLabel().AddCssClass("error")
+    made.ErrorLabel().SetXalign(0)
+    made.ErrorLabel().SetWrap(true)
+    made.ErrorLabel().SetVisible(false)
+    box.Append(made.ErrorLabel())
+    const section = sit.NewLabel(i18n.TrIn("singularity-disks", "Health Log") if made.Nvme() else i18n.TrIn("singularity-disks", "Attributes"))
+    section.SetXalign(0)
+    section.AddCssClass("heading")
+    box.Append(section)
+    made.SetAttributes(sit.NewGrid())
+    made.Attributes().SetColumnSpacing(16)
+    made.Attributes().SetRowSpacing(4)
+    made.Attributes().AddCssClass("disks-attributes")
+    const scroll = sit.NewScrolledWindow()
+    scroll.SetVexpand(true)
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Automatic, policy.VscrollbarPolicy)
+    scroll.SetChild(made.Attributes())
+    scroll.SetSizeRequest(-1, 160)
+    box.Append(scroll)
+    made.base().Content.Append(box)
+    const owner6 = made.Clone()
+    made.SetChangedHandler(client.OnChanged(fn() void capture($owner6) { discard owner6.Sync() }))
+    const client2 = client.Clone()
+    const owner7 = made.Clone()
+    discard made.base().Window.OnCloseRequest(fn() bool capture($client2, $owner7) {
+        client2.DisconnectHandler(owner7.ChangedHandler())
+        return false
+    })
+    made.Sync()
+    const enabled = made.Nvme() || drive.Flag(IfaceAta(), "SmartEnabled")
+    if enabled && drive.U64(made.Iface(), "SmartUpdated") == 0 {
+        const owner8 = made.Clone()
+        fibers.Start(fn() void capture($owner8) {
+            owner8.Refresh()
+        })
+    } else {
+        const owner8 = made.Clone()
+        fibers.Start(fn() void capture($owner8) {
+            owner8.LoadAttributes()
+        })
+    }
+    made
+}
+
+@threadlocal
+var smartDialogNvmeKeysKept cells.List<String> = cells.TextsOf(["percent_used", "avail_spare", "spare_thresh", "total_data_read", "total_data_written", "power_cycles", "unsafe_shutdowns", "ctrl_busy_time", "media_errors", "num_err_log_entries", "wctemp", "cctemp", "warning_temp_time", "critical_temp_time"])
+
+fn SmartDialogNvmeKeys() cells.List<String> { smartDialogNvmeKeysKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }

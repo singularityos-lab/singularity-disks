@@ -1,0 +1,458 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.disks
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+struct volumeBarActivated {
+    segment Segment
+    inner disks.UObject
+}
+
+struct volumeBarData {
+    segments cells.List<Segment>
+    client disks.UDisksClient
+    xs cells.List<f64>
+    ws cells.List<f64>
+    lower cells.List<bool>
+    selected i32
+    innerSelected bool
+    activatedEvent cells.Signal<volumeBarActivated>
+    noticeEvent cells.Signal<String>
+}
+
+struct VolumeBar implements cells.Handle<VolumeBar> {
+    native Option<sit.DrawingArea>
+    cell cells.Cell<volumeBarData>
+
+    fn Clone(self) VolumeBar { VolumeBar { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other VolumeBar) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.DrawingArea { values.Must(self.native) }
+
+    fn Segments(self) cells.List<Segment> { cells.Read(self.cell, fn(data volumeBarData) cells.List<Segment> { data.segments.Clone() }) }
+
+    fn SetSegments(self, value cells.List<Segment>) void { self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.segments = value.Clone() }) }
+
+    fn Client(self) disks.UDisksClient { cells.Read(self.cell, fn(data volumeBarData) disks.UDisksClient { data.client.Clone() }) }
+
+    fn SetClient(self, value disks.UDisksClient) void { self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.client = value.Clone() }) }
+
+    fn Xs(self) cells.List<f64> { cells.Read(self.cell, fn(data volumeBarData) cells.List<f64> { data.xs.Clone() }) }
+
+    fn SetXs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.xs = value.Clone() }) }
+
+    fn Ws(self) cells.List<f64> { cells.Read(self.cell, fn(data volumeBarData) cells.List<f64> { data.ws.Clone() }) }
+
+    fn SetWs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.ws = value.Clone() }) }
+
+    fn Lower(self) cells.List<bool> { cells.Read(self.cell, fn(data volumeBarData) cells.List<bool> { data.lower.Clone() }) }
+
+    fn SetLower(self, value cells.List<bool>) void { self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.lower = value.Clone() }) }
+
+    fn Selected(self) i32 { cells.Read(self.cell, fn(data volumeBarData) i32 { data.selected }) }
+
+    fn SetSelected(self, value i32) void {
+        if self.Selected() == value return
+        self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.selected = value })
+        self.EmitNotice("selected")
+    }
+
+    fn InnerSelected(self) bool { cells.Read(self.cell, fn(data volumeBarData) bool { data.innerSelected }) }
+
+    fn SetInnerSelected(self, value bool) void { self.cell.Edit(fn(&data volumeBarData) void capture(value) { data.innerSelected = value }) }
+
+    fn OnActivated(self, $handler fn(Segment, disks.UObject) void) u64 { cells.Read(self.cell, fn(data volumeBarData) cells.Signal<volumeBarActivated> { data.activatedEvent.Clone() }).Connect(fn(value volumeBarActivated) void capture($handler) { handler(value.segment, value.inner) }) }
+
+    fn EmitActivated(self, segment Segment, inner disks.UObject) void { cells.Read(self.cell, fn(data volumeBarData) cells.Signal<volumeBarActivated> { data.activatedEvent.Clone() }).Emit(volumeBarActivated { segment = segment.Clone() inner = inner.Clone() }) }
+
+    fn ForgetActivated(self, id u64) void { cells.Read(self.cell, fn(data volumeBarData) cells.Signal<volumeBarActivated> { data.activatedEvent.Clone() }).Disconnect(id) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data volumeBarData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data volumeBarData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data volumeBarData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data volumeBarData) cells.Signal<volumeBarActivated> { data.activatedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data volumeBarData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn ApplySegments(self, list cells.List<Segment>, keepPath Option<String>) void {
+        self.SetSegments(list.Clone())
+        var index = 0
+        var inner = false
+        if !keepPath.IsNone() {
+            for i in range(0, list.Size(), 1) {
+                const b = list.At(i).Block()
+                if b.IsNull() continue
+                if cells.IsText(keepPath, b.Path()) {
+                    index = i
+                }
+                if b.Has(IfaceEncrypted()) {
+                    const clear = self.Client().Cleartext(b)
+                    if !clear.IsNull() && cells.IsText(keepPath, clear.Path()) {
+                        index = i
+                        inner = true
+                    }
+                }
+            }
+        }
+        self.base().QueueDraw()
+        self.Select(index, inner)
+    }
+
+    fn Select(self, index i32, inner bool) void {
+        if index < 0 || index >= self.Segments().Size() return
+        self.SetSelected(index)
+        const seg = self.Segments().At(index)
+        const clear = self.Client().Cleartext(seg.Block()) if !seg.Block().IsNull() && seg.Block().Has(IfaceEncrypted()) else disks.NoUObject()
+        self.SetInnerSelected(inner && !clear.IsNull())
+        self.base().QueueDraw()
+        self.EmitActivated(seg, clear.Clone() if self.InnerSelected() else disks.NoUObject())
+    }
+
+    fn PickAt(self, x f64, y f64) void {
+        discard self.base().GrabFocus()
+        if y >= f64.From(self.base().GetHeight()) / 2.0 {
+            var i = 0
+            while i < self.Xs().Size() {
+                if self.Lower().At(i) && x >= self.Xs().At(i) && x <= self.Xs().At(i) + self.Ws().At(i) {
+                    self.Select(i, false)
+                    return
+                }
+                i += 1
+            }
+        }
+        var i = 0
+        while i < self.Xs().Size() {
+            if x < self.Xs().At(i) || x > self.Xs().At(i) + self.Ws().At(i) {
+                i += 1
+                continue
+            }
+            if self.Lower().At(i) {
+                i += 1
+                continue
+            }
+            const seg = self.Segments().At(i)
+            const inner = !seg.Block().IsNull() && seg.Block().Has(IfaceEncrypted()) && y > f64.From(self.base().GetHeight()) / 2.0
+            self.Select(i, inner)
+            return
+        }
+        var i2 = 0
+        while i2 < self.Xs().Size() {
+            if x >= self.Xs().At(i2) && x <= self.Xs().At(i2) + self.Ws().At(i2) && !self.Segments().At(i2).Logical() {
+                self.Select(i2, false)
+                return
+            }
+            i2 += 1
+        }
+    }
+
+    fn LabelFor(self, seg Segment) String {
+        if seg.Free() return i18n.TrIn("singularity-disks", "Free Space")
+        const b = seg.Block()
+        if seg.Extended() return i18n.TrIn("singularity-disks", "Extended Partition")
+        var label = b.Str(IfaceBlock(), "IdLabel")
+        if label == "" {
+            label = b.Str(IfacePartition(), "Name")
+        }
+        if label == "" {
+            label = FormatFilesystemName(b.Str(IfaceBlock(), "IdType"), b.Str(IfaceBlock(), "IdVersion"))
+        }
+        return label
+    }
+
+    fn RoundRect(self, cr sit.Canvas, x f64, y f64, w f64, h f64, r f64) void {
+        var r2 = r
+        r2 = numeric.Min(r2, numeric.Min(w, h) / 2.0)
+        cr.NewSubPath()
+        cr.Arc(x + w - r2, y + r2, r2, -numeric.Pi() / 2.0, 0.0)
+        cr.Arc(x + w - r2, y + h - r2, r2, 0.0, numeric.Pi() / 2.0)
+        cr.Arc(x + r2, y + h - r2, r2, numeric.Pi() / 2.0, numeric.Pi())
+        cr.Arc(x + r2, y + r2, r2, numeric.Pi(), 3.0 * numeric.Pi() / 2.0)
+        cr.ClosePath()
+    }
+
+    fn ColorFor(self, seg Segment, inner disks.UObject, &r f64, &g f64, &b f64) void {
+        if seg.Free() {
+            r = 0.55
+            g = 0.57
+            b = 0.6
+            return
+        }
+        const found = inner.Clone()
+        const block = found.Clone() if !found.IsNull() else seg.Block()
+        const typeValue = block.Str(IfaceBlock(), "IdType")
+        if seg.Extended() {
+            r = 0.45
+            g = 0.47
+            b = 0.52
+            return
+        }
+        if typeValue == "crypto_LUKS" {
+            r = 0.75
+            g = 0.45
+            b = 0.15
+            return
+        }
+        if typeValue == "swap" {
+            r = 0.55
+            g = 0.35
+            b = 0.75
+            return
+        }
+        if typeValue == "vfat" || typeValue == "exfat" || typeValue == "ntfs" {
+            r = 0.18
+            g = 0.6
+            b = 0.45
+            return
+        }
+        if typeValue == "" {
+            r = 0.5
+            g = 0.5
+            b = 0.55
+            return
+        }
+        r = 0.21
+        g = 0.52
+        b = 0.89
+    }
+
+    fn Draw(self, area sit.DrawingArea, cr sit.Canvas, width i32, height i32) void {
+        const n = self.Segments().Size()
+        self.SetXs(values.RealsFilled(n, 0.0))
+        self.SetWs(values.RealsFilled(n, 0.0))
+        self.SetLower(values.FlagsFilled(n, false))
+        if n == 0 return
+        var total u64 = 0
+        const baseOffset = self.Segments().At(0).Offset()
+        var end u64 = 0
+        for s in self.Segments().Items() {
+            if s.Logical() continue
+            end = values.MaxU64(end, values.AddU64(s.Offset(), s.Size()))
+        }
+        total = values.SubU64(end, baseOffset)
+        if total == 0 {
+            total = 1
+        }
+        const minW = 30.0
+        const avail = f64.From(width - 2)
+        var topCount = 0
+        for s2 in self.Segments().Items() {
+            if !s2.Logical() {
+                topCount += 1
+            }
+        }
+        var flexible = avail - minW * f64.From(topCount)
+        if flexible < 0.0 {
+            flexible = 0.0
+        }
+        var x = 1.0
+        const fg = self.base().GetColor()
+        const layout = self.base().CreatePangoLayout("")
+        for i in range(0, n, 1) {
+            const seg = self.Segments().At(i)
+            if seg.Logical() continue
+            const w = minW + flexible * (values.RealOfU64(seg.Size()) / values.RealOfU64(total))
+            self.Xs().Set(i, x)
+            self.Ws().Set(i, w)
+            x += w
+        }
+        for i in range(0, n, 1) {
+            const seg = self.Segments().At(i)
+            if !seg.Logical() continue
+            var parent = -1
+            for j in range(i, 0 - 1, -1) {
+                if self.Segments().At(j).Extended() {
+                    parent = j
+                    break
+                }
+            }
+            if parent < 0 continue
+            const ext = self.Segments().At(parent)
+            const fracStart = values.RealOfU64(values.SubU64(seg.Offset(), ext.Offset())) / numeric.Max(1.0, values.RealOfU64(ext.Size()))
+            const fracSize = values.RealOfU64(seg.Size()) / numeric.Max(1.0, values.RealOfU64(ext.Size()))
+            self.Xs().Set(i, self.Xs().At(parent) + 4.0 + (self.Ws().At(parent) - 8.0) * fracStart)
+            self.Ws().Set(i, numeric.Max(14.0, (self.Ws().At(parent) - 8.0) * fracSize))
+            self.Lower().Set(i, true)
+        }
+        for i in range(0, n, 1) {
+            const seg = self.Segments().At(i)
+            const sx = self.Xs().At(i) + 1.0
+            const sw = self.Ws().At(i) - 2.0
+            const sy = f64.From(height) / 2.0 + 2.0 if seg.Logical() else 1.0
+            const sh = f64.From(height) / 2.0 - 5.0 if seg.Logical() else f64.From(height - 2)
+            const clear = self.Client().Cleartext(seg.Block()) if !seg.Block().IsNull() && seg.Block().Has(IfaceEncrypted()) else disks.NoUObject()
+            var r = 0.0
+            var g = 0.0
+            var b = 0.0
+            self.ColorFor(seg, disks.NoUObject(), &r, &g, &b)
+            self.RoundRect(cr, sx, sy, sw, sh, 8.0)
+            if seg.Free() {
+                cr.SetSourceRgba(r, g, b, 0.18)
+                cr.FillPreserve()
+                cr.SetSourceRgba(r, g, b, 0.6)
+                cr.SetLineWidth(1.2)
+                drawing.SetDash(cr, cells.RealsOf([4.0, 3.0]), 0.0)
+                cr.Stroke()
+                cr.SetSolid()
+            } else {
+                if seg.Extended() {
+                    cr.SetSourceRgba(r, g, b, 0.22)
+                    cr.FillPreserve()
+                    cr.SetSourceRgba(r, g, b, 0.8)
+                    cr.SetLineWidth(1.2)
+                    cr.Stroke()
+                } else {
+                    cr.SetSourceRgba(r, g, b, 0.85)
+                    cr.Fill()
+                    if !clear.IsNull() {
+                        var cr2 = 0.0
+                        var cg = 0.0
+                        var cb = 0.0
+                        self.ColorFor(seg, clear, &cr2, &cg, &cb)
+                        self.RoundRect(cr, sx + 3.0, sy + sh / 2.0, sw - 6.0, sh / 2.0 - 3.0, 6.0)
+                        cr.SetSourceRgba(cr2, cg, cb, 0.95)
+                        cr.Fill()
+                    }
+                }
+            }
+            const isSel = i == self.Selected()
+            if isSel {
+                var hy = sy
+                var hh = sh
+                if !clear.IsNull() && self.InnerSelected() {
+                    hy = sy + sh / 2.0
+                    hh = sh / 2.0
+                } else {
+                    if !clear.IsNull() {
+                        hh = sh / 2.0
+                    }
+                }
+                self.RoundRect(cr, sx - 0.5, hy - 0.5, sw + 1.0, hh + 1.0, 8.0)
+                cr.SetSourceRgba(1.0, 1.0, 1.0, 0.95)
+                cr.SetLineWidth(3.0)
+                cr.Stroke()
+                self.RoundRect(cr, sx - 0.5, hy - 0.5, sw + 1.0, hh + 1.0, 8.0)
+                cr.SetSourceRgba(0.21, 0.52, 0.89, 1.0)
+                cr.SetLineWidth(1.5)
+                cr.Stroke()
+            }
+            if sw < 48.0 continue
+            const title = self.LabelFor(seg)
+            var sub = FormatSize(seg.Size())
+            if !seg.Block().IsNull() && seg.Block().Has(IfaceEncrypted()) {
+                sub = (i18n.TrIn("singularity-disks", "Unlocked") if !clear.IsNull() else i18n.TrIn("singularity-disks", "Locked")) + ", " + sub
+            }
+            if !seg.Block().IsNull() && seg.Block().Has(IfaceFilesystem()) && seg.Block().MountPoints().Size() > 0 {
+                sub += ", " + i18n.TrIn("singularity-disks", "mounted")
+            }
+            layout.SetMarkup("<b>" + cells.EscapeMarkup(title) + "</b>\n<small>" + cells.EscapeMarkup(sub) + "</small>")
+            layout.SetWidth(values.IntOfF64((sw - 12.0) * f64.From(1024)))
+            layout.SetEllipsize(sit.EllipsizeMode.End)
+            layout.SetHeight(-2)
+            var lw = 0
+            var lh = 0
+            const size = layout.PixelSize()
+            lw = size.Width
+            lh = size.Height
+            var ty = sy + (sh - f64.From(lh)) / 2.0 if seg.Logical() else (sy + (sh / 2.0 - f64.From(lh)) / 2.0 if !clear.IsNull() else sy + (sh - f64.From(lh)) / 2.0)
+            if seg.Extended() {
+                ty = sy + 6.0
+            }
+            cr.MoveTo(sx + 6.0, ty)
+            if seg.Free() || seg.Extended() {
+                cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.85)
+            } else {
+                cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
+            }
+            layout.Show(cr)
+            if !clear.IsNull() && sh > 40.0 {
+                var innerTitle = clear.Str(IfaceBlock(), "IdLabel")
+                if innerTitle == "" {
+                    innerTitle = FormatFilesystemName(clear.Str(IfaceBlock(), "IdType"), clear.Str(IfaceBlock(), "IdVersion"))
+                }
+                layout.SetMarkup("<small>" + cells.EscapeMarkup(innerTitle) + "</small>")
+                const size2 = layout.PixelSize()
+                lw = size2.Width
+                lh = size2.Height
+                cr.MoveTo(sx + 9.0, sy + sh / 2.0 + (sh / 2.0 - 3.0 - f64.From(lh)) / 2.0)
+                cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
+                layout.Show(cr)
+            }
+        }
+    }
+}
+
+fn NoVolumeBar() VolumeBar { VolumeBar { native = .None cell = cells.NullCell<volumeBarData>() } }
+
+fn volumeBarFields() volumeBarData {
+
+    volumeBarData {
+        segments = cells.Handles<Segment>()
+        client = disks.NoUDisksClient()
+        xs = cells.Reals()
+        ws = cells.Reals()
+        lower = cells.Flags()
+        selected = -1
+        innerSelected = false
+        activatedEvent = cells.NewSignal<volumeBarActivated>()
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshVolumeBar() VolumeBar {
+    const base = sit.NewDrawingArea()
+    VolumeBar { native = .Some(base) cell = cells.NewCell(volumeBarFields()) }
+}
+
+fn NewVolumeBar(client disks.UDisksClient) VolumeBar {
+    const made = freshVolumeBar()
+    made.SetClient(client.Clone())
+    made.base().AddCssClass("disks-volume-bar")
+    made.base().SetSizeRequest(-1, 96)
+    made.base().SetHexpand(true)
+    const owner = made.Clone()
+    made.base().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.Draw(value1, value2, value3, value4) })
+    const click = sit.NewGestureClick()
+    const owner2 = made.Clone()
+    discard click.OnPressed(fn(n i32, x f64, y f64) void capture($owner2) {
+        owner2.PickAt(x, y)
+    })
+    made.base().AddController(click)
+    made.base().SetFocusable(true)
+    const keys = sit.NewEventControllerKey()
+    const owner3 = made.Clone()
+    discard keys.OnKeyPressed(fn(keyval u32, code u32, stateValue u32) bool capture($owner3) {
+        if owner3.Segments().Size() == 0 return false
+        if keyval == sit.KeyRight() {
+            owner3.Select(numeric.MinInt(owner3.Segments().Size() - 1, owner3.Selected() + 1), false)
+            return true
+        }
+        if keyval == sit.KeyLeft() {
+            owner3.Select(numeric.MaxInt(0, owner3.Selected() - 1), false)
+            return true
+        }
+        return false
+    })
+    made.base().AddController(keys)
+    made
+}
