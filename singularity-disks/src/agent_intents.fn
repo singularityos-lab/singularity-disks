@@ -787,18 +787,7 @@ fn intentArguments(call sinty.AgentCall) jsondoc.Object {
     root.GetObject()
 }
 
-/// Answers a call with a problem, under the number it has in GIO.
+/// Answers a call with a problem, as the system agent expects it.
 fn failIntent(call sinty.AgentCall, problem values.Fault) void {
-    sinty.FailIntentWithCode(call, faultCode(problem), problem.Message)
-}
-
-fn faultCode(problem values.Fault) i32 {
-    if problem.Matches("GLib.IOError.NOT_FOUND") { return 1 }
-    if problem.Matches("GLib.IOError.EXISTS") { return 2 }
-    if problem.Matches("GLib.IOError.INVALID_ARGUMENT") { return 13 }
-    if problem.Matches("GLib.IOError.PERMISSION_DENIED") { return 14 }
-    if problem.Matches("GLib.IOError.NOT_SUPPORTED") { return 15 }
-    if problem.Matches("GLib.IOError.NOT_MOUNTED") { return 16 }
-    if problem.Matches("GLib.DBusError") { return 36 }
-    0
+    appcore.FailIntentWithFault(call, problem)
 }
