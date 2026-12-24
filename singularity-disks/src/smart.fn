@@ -149,6 +149,7 @@ struct SmartDialog implements cells.Handle<SmartDialog> {
             child = self.Summary().GetFirstChild()
             if !(!child.IsNone()) break
             self.Summary().Remove(values.Must(child))
+            sit.ReleaseWidget(values.Must(child))
         }
         const i = self.Iface()
         const updated = self.Drive().U64(i, "SmartUpdated")
@@ -446,6 +447,7 @@ struct SmartDialog implements cells.Handle<SmartDialog> {
             child = self.Attributes().GetFirstChild()
             if !(!child.IsNone()) break
             self.Attributes().Remove(values.Must(child))
+            sit.ReleaseWidget(values.Must(child))
         }
         if !self.Nvme() && !self.Drive().Flag(IfaceAta(), "SmartEnabled") return
         var reply = appcore.NoVariant()

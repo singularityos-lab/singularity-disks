@@ -621,6 +621,7 @@ struct DisksWindow implements cells.Handle<DisksWindow> {
                     break
                 }
             }
+            sit.ReleaseWidget(values.Must(child))
         }
     }
 
@@ -1893,7 +1894,7 @@ fn NewDisksWindow(app DisksApp) DisksWindow {
 fn DisksWindowShowMenu(menu sinty.ContextMenu) void {
     discard menu.Popover.OnClosed(fn() void capture(menu) {
         discard sit.AddIdle(200, fn() bool capture(menu) {
-            menu.Popover.Unparent()
+            if menu.Popover.IsAlive() { menu.Popover.Unparent() }
             return false
         })
     })
