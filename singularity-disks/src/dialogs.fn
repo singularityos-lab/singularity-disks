@@ -1488,15 +1488,15 @@ struct ResizeDialog implements cells.Handle<ResizeDialog> {
                 failure = .Some(fault)
                 break
             }
-            const reply = got.Clone()
-            var available = false
-            var mode u64 = 0
-            var missing Option<String> = .Some("")
+            const answer = got.GetChildValue(0)
+            const available = answer.GetChildValue(0).GetBoolean()
+            const mode = answer.GetChildValue(1).GetUint64()
+            const missing = answer.GetChildValue(2).GetString()
             if !available {
                 self.SetCanGrow(false)
                 self.SetCanShrink(self.CanGrow())
                 self.base.Primary().SetSensitive(false)
-                info.SetLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "Resizing %s needs the %s program."), FormatFilesystemName(fsType, ""), cells.OrEmpty(missing)) if !cells.IsText(missing, "") else i18n.Fill1(i18n.TrIn("singularity-disks", "%s cannot be resized."), FormatFilesystemName(fsType, "")))
+                info.SetLabel(i18n.Fill2(i18n.TrIn("singularity-disks", "Resizing %s needs the %s program."), FormatFilesystemName(fsType, ""), missing) if missing != "" else i18n.Fill1(i18n.TrIn("singularity-disks", "%s cannot be resized."), FormatFilesystemName(fsType, "")))
                 return
             }
             const mounted = self.Partition().Has(IfaceFilesystem()) && self.Partition().MountPoints().Size() > 0
