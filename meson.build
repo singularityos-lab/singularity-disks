@@ -56,6 +56,7 @@ if get_option('legacy_vala')
   test('format', format_test)
 elif foundation_binary == ''
   foundationc = find_program('foundationc')
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'singularity-disks', check: true)
   custom_target('singularity-disks',
     output: 'singularity-disks',
     command: [foundationc, 'build', meson.current_source_dir() / 'singularity-disks',
