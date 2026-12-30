@@ -1,6 +1,10 @@
 [Desktop Entry]
 Name=Disks
+Name[es]=Discos
+Name[it]=Dischi
 Comment=Manage drives, partitions and disk images
+Comment[es]=Gestiona unidades, particiones e imágenes de disco
+Comment[it]=Gestisci dischi, partizioni e immagini disco
 Exec=singularity-disks
 Icon=dev.sinty.disks
 Terminal=false
@@ -8,9 +12,13 @@ Type=Application
 Categories=System;Utility;
 X-Sinty-FormFactors=desktop;tablet;phone
 Keywords=disk;drive;partition;format;usb;smart;benchmark;image;luks;encrypt;mount;
+Keywords[es]=disco;unidad;partición;formatear;usb;smart;rendimiento;imagen;luks;cifrar;montar;
+Keywords[it]=disco;unità;partizione;formattare;usb;smart;prestazioni;immagine;luks;cifrare;montare;
 StartupWMClass=dev.sinty.disks
 Actions=attach-image;
 
 [Desktop Action attach-image]
 Name=Attach Disk Image
+Name[es]=Conectar imagen de disco
+Name[it]=Collega immagine disco
 Exec=singularity-disks --attach-image

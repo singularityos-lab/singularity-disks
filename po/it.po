@@ -1,0 +1,1349 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-disks\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%lld RPM"
+msgstr "%lld giri/min"
+
+#, c-format
+msgid "%lld attribute is below its safe limit."
+msgid_plural "%lld attributes are below their safe limit."
+msgstr[0] "%lld attributo è sotto il limite di sicurezza."
+msgstr[1] "%lld attributi sono sotto il limite di sicurezza."
+
+#, c-format
+msgid "%lld bad sector was found and replaced."
+msgid_plural "%lld bad sectors were found and replaced."
+msgstr[0] "%lld settore danneggiato trovato e sostituito."
+msgstr[1] "%lld settori danneggiati trovati e sostituiti."
+
+#, c-format
+msgid "%lld day"
+msgid_plural "%lld days"
+msgstr[0] "%lld giorno"
+msgstr[1] "%lld giorni"
+
+#, c-format
+msgid "%lld hour"
+msgid_plural "%lld hours"
+msgstr[0] "%lld ora"
+msgstr[1] "%lld ore"
+
+#, c-format
+msgid "%lld minute"
+msgid_plural "%lld minutes"
+msgstr[0] "%lld minuto"
+msgstr[1] "%lld minuti"
+
+#, c-format
+msgid "%lld ms"
+msgstr "%lld ms"
+
+#, c-format
+msgid "%lld second"
+msgid_plural "%lld seconds"
+msgstr[0] "%lld secondo"
+msgstr[1] "%lld secondi"
+
+#, c-format
+msgid "%lld sector"
+msgid_plural "%lld sectors"
+msgstr[0] "%lld settore"
+msgstr[1] "%lld settori"
+
+#, c-format
+msgid "%lld year"
+msgid_plural "%lld years"
+msgstr[0] "%lld anno"
+msgstr[1] "%lld anni"
+
+#, c-format
+msgid "%s (%s bytes)"
+msgstr "%s (%s byte)"
+
+#, c-format
+msgid "%s Disk Image, %s"
+msgstr "Immagine disco %s, %s"
+
+#, c-format
+msgid "%s at the end stays unchanged"
+msgstr "%s alla fine restano invariati"
+
+#, c-format
+msgid "%s can only grow."
+msgstr "%s può solo crescere."
+
+#, c-format
+msgid "%s cannot be resized."
+msgstr "%s non si può ridimensionare."
+
+#, c-format
+msgid "%s free of %s (%d%% used)"
+msgstr "%s liberi di %s (%d%% usato)"
+
+#, c-format
+msgid "%s left"
+msgstr "%s è uscito"
+
+#, c-format
+msgid "%s of %s, %s"
+msgstr "%s di %s, %s"
+
+#, c-format
+msgid "%s, mounted"
+msgstr "%s, montato"
+
+#, c-format
+msgid "%s, no media"
+msgstr "%s, nessun supporto"
+
+#, c-format
+msgid "%s, not mounted"
+msgstr "%s, non montato"
+
+#, c-format
+msgid "%s/s"
+msgstr "%s/s"
+
+#, c-format
+msgid ", %s left"
+msgstr ", mancano %s"
+
+msgid "1 hour"
+msgstr "1 ora"
+
+msgid "10 minutes"
+msgstr "10 minuti"
+
+msgid "20 minutes"
+msgstr "20 minuti"
+
+msgid "30 minutes"
+msgstr "30 minuti"
+
+msgid "5 minutes"
+msgstr "5 minuti"
+
+msgid "Access"
+msgstr "Accesso"
+
+msgid "Access Time"
+msgstr "Tempo di accesso"
+
+msgid "All Files"
+msgstr "Tutti i file"
+
+msgid "All attributes are within their safe limits."
+msgstr "Tutti gli attributi sono entro i limiti di sicurezza."
+
+msgid "Apple APFS"
+msgstr "Apple APFS"
+
+msgid "Apple HFS+"
+msgstr "Apple HFS+"
+
+msgid "Assessment"
+msgstr "Valutazione"
+
+msgid "Attach"
+msgstr "Collega"
+
+msgid "Attach Disk Image"
+msgstr "Collega immagine disco"
+
+msgid "Attach Disk Image…"
+msgstr "Collega immagine disco…"
+
+msgid "Attribute"
+msgstr "Attributo"
+
+msgid "Attributes"
+msgstr "Attributi"
+
+msgid "Available Spare"
+msgstr "Riserva disponibile"
+
+msgid "Average Read Rate"
+msgstr "Velocità media di lettura"
+
+msgid "BIOS Boot"
+msgstr "Avvio BIOS"
+
+msgid "Bad Sectors"
+msgstr "Settori danneggiati"
+
+msgid "Basic Data"
+msgstr "Dati di base"
+
+msgid "Benchmark"
+msgstr "Prestazioni"
+
+msgid "Benchmark Disk"
+msgstr "Misura le prestazioni del disco"
+
+msgid "Benchmark Disk…"
+msgstr "Misura le prestazioni del disco…"
+
+msgid "Benchmark Volume"
+msgstr "Misura le prestazioni del volume"
+
+msgid "Benchmark Volume…"
+msgstr "Misura le prestazioni del volume…"
+
+msgid "BitLocker Encryption"
+msgstr "Cifratura BitLocker"
+
+msgid "Bootable"
+msgstr "Avviabile"
+
+msgid "Btrfs"
+msgstr "Btrfs"
+
+msgid "Busy Time"
+msgstr "Tempo di attività"
+
+msgid "Cable Errors"
+msgstr "Errori del cavo"
+
+msgid "Can't Remove the Drive"
+msgstr "Impossibile rimuovere il disco"
+
+msgid "Cancel"
+msgstr "Annulla"
+
+#, c-format
+msgid "Cannot open %s: %s"
+msgstr "Impossibile aprire %s: %s"
+
+msgid "Change"
+msgstr "Cambia"
+
+msgid "Change Passphrase"
+msgstr "Cambia frase segreta"
+
+msgid "Change Passphrase…"
+msgstr "Cambia frase segreta…"
+
+msgid "Changing Passphrase"
+msgstr "Cambio della frase segreta"
+
+msgid "Check Filesystem"
+msgstr "Controlla file system"
+
+msgid "Checking Filesystem"
+msgstr "Controllo del file system"
+
+msgid "Choose Disk Image"
+msgstr "Scegli immagine disco"
+
+msgid "Choose Image"
+msgstr "Scegli immagine"
+
+msgid "Choose Location"
+msgstr "Scegli posizione"
+
+msgid "Choose an image file."
+msgstr "Scegli un file immagine."
+
+msgid "Cleaning Up"
+msgstr "Pulizia"
+
+msgid "Close"
+msgstr "Chiudi"
+
+msgid "Close Window"
+msgstr "Chiudi finestra"
+
+msgid "Confirm New Passphrase"
+msgstr "Conferma nuova frase segreta"
+
+msgid "Confirm Passphrase"
+msgstr "Conferma frase segreta"
+
+msgid "Connection"
+msgstr "Connessione"
+
+msgid "Contents"
+msgstr "Contenuto"
+
+msgid "Conveyance Test"
+msgstr "Test di trasporto"
+
+msgid "Copy your data to another drive and replace this one."
+msgstr "Copia i dati su un altro disco e sostituisci questo."
+
+msgid "Copying"
+msgstr "Copia in corso"
+
+msgid "Could Not Check"
+msgstr "Impossibile controllare"
+
+msgid "Could Not Detach"
+msgstr "Impossibile scollegare"
+
+msgid "Could Not Eject"
+msgstr "Impossibile espellere"
+
+msgid "Could Not Lock"
+msgstr "Impossibile bloccare"
+
+msgid "Could Not Mount"
+msgstr "Impossibile montare"
+
+msgid "Could Not Repair"
+msgstr "Impossibile riparare"
+
+msgid "Create"
+msgstr "Crea"
+
+msgid "Create Disk Image"
+msgstr "Crea immagine del disco"
+
+msgid "Create Disk Image…"
+msgstr "Crea immagine del disco…"
+
+msgid "Create Image of Volume"
+msgstr "Crea immagine del volume"
+
+msgid "Create Image of Volume…"
+msgstr "Crea immagine del volume…"
+
+msgid "Create Partition"
+msgstr "Crea partizione"
+
+msgid "Create Partition…"
+msgstr "Crea partizione…"
+
+msgid "Creating Partition"
+msgstr "Creazione della partizione"
+
+msgid "Critical Temperature"
+msgstr "Temperatura critica"
+
+msgid "Current Passphrase"
+msgstr "Frase segreta attuale"
+
+msgid "Delete"
+msgstr "Elimina"
+
+msgid "Delete Partition"
+msgstr "Elimina partizione"
+
+msgid "Delete Partition?"
+msgstr "Eliminare la partizione?"
+
+msgid "Delete Partition…"
+msgstr "Elimina partizione…"
+
+msgid "Deleting Partition"
+msgstr "Eliminazione della partizione"
+
+msgid "Detach Image"
+msgstr "Scollega immagine"
+
+msgid "Detach When Unused"
+msgstr "Scollega quando non è in uso"
+
+msgid "Details"
+msgstr "Dettagli"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "Device in use. Close the files and apps using it and try again."
+msgstr "Dispositivo in uso. Chiudi i file e le app che lo usano e riprova."
+
+msgid "Disk"
+msgstr "Disco"
+
+msgid "Disk Images"
+msgstr "Immagini disco"
+
+msgid "Disks"
+msgstr "Dischi"
+
+msgid "Disks Are Not Available"
+msgstr "Dischi non è disponibile"
+
+msgid "Disks can move once the running disk operation is finished"
+msgstr "Dischi si potrà spostare alla fine dell'operazione in corso"
+
+msgid "Drive"
+msgstr "Disco"
+
+msgid "Drive Actions"
+msgstr "Azioni sul disco"
+
+msgid "Drive Health"
+msgstr "Salute del disco"
+
+msgid "Drive Health…"
+msgstr "Salute del disco…"
+
+msgid "Drive Settings"
+msgstr "Impostazioni del disco"
+
+msgid "Drive Settings…"
+msgstr "Impostazioni del disco…"
+
+msgid "Drives"
+msgstr "Unità"
+
+msgid "EFI System"
+msgstr "Sistema EFI"
+
+msgid "Edit"
+msgstr "Modifica"
+
+msgid "Edit Partition"
+msgstr "Modifica partizione"
+
+msgid "Edit Partition…"
+msgstr "Modifica partizione…"
+
+msgid "Eject"
+msgstr "Espelli"
+
+msgid "Ejecting"
+msgstr "Espulsione"
+
+msgid "Emergency Head Retracts"
+msgstr "Ritiri d'emergenza delle testine"
+
+msgid "Encrypted Linux (LUKS + Ext4)"
+msgstr "Linux cifrato (LUKS + Ext4)"
+
+msgid "Encrypted partitions can only grow. Unlock the volume afterwards to use the new space."
+msgstr "Le partizioni cifrate possono solo crescere. Dopo, sblocca il volume per usare il nuovo spazio."
+
+msgid "Encryption"
+msgstr "Cifratura"
+
+msgid "Enter a new passphrase."
+msgstr "Inserisci una nuova frase segreta."
+
+msgid "Enter a passphrase."
+msgstr "Inserisci una frase segreta."
+
+#, c-format
+msgid "Enter the passphrase for %s."
+msgstr "Inserisci la frase segreta di %s."
+
+msgid "Erase Everything (Slow)"
+msgstr "Cancella tutto (lento)"
+
+#, c-format
+msgid "Erases %s (%s) and every partition."
+msgstr "Cancella %s (%s) e tutte le partizioni."
+
+#, c-format
+msgid "Erases %s (%s)."
+msgstr "Cancella %s (%s)."
+
+msgid "Erasing"
+msgstr "Cancellazione"
+
+msgid "Error Log Entries"
+msgstr "Voci nel registro errori"
+
+msgid "Estimated Writes Left"
+msgstr "Scritture residue stimate"
+
+msgid "Extended"
+msgstr "Estesa"
+
+msgid "Extended (LBA)"
+msgstr "Estesa (LBA)"
+
+msgid "Extended (holds more partitions)"
+msgstr "Estesa (contiene altre partizioni)"
+
+msgid "Extended Partition"
+msgstr "Partizione estesa"
+
+msgid "Extended Test (may take hours)"
+msgstr "Test esteso (può richiedere ore)"
+
+msgid "Extra memory for Linux"
+msgstr "Memoria aggiuntiva per Linux"
+
+msgid "FAT16 (LBA)"
+msgstr "FAT16 (LBA)"
+
+msgid "FAT32"
+msgstr "FAT32"
+
+msgid "FAT32 (LBA)"
+msgstr "FAT32 (LBA)"
+
+msgid "Failed in the Past"
+msgstr "Guasto in passato"
+
+msgid "Failing"
+msgstr "In avaria"
+
+msgid "Fastest"
+msgstr "Massima"
+
+msgid "File"
+msgstr "File"
+
+msgid "Filesystem Repaired"
+msgstr "File system riparato"
+
+msgid "Finished"
+msgstr "Finito"
+
+msgid "For Linux systems and internal drives"
+msgstr "Per sistemi Linux e dischi interni"
+
+msgid "For Windows systems"
+msgstr "Per sistemi Windows"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Format Disk"
+msgstr "Formatta disco"
+
+msgid "Format Disk…"
+msgstr "Formatta disco…"
+
+msgid "Format Volume"
+msgstr "Formatta volume"
+
+msgid "Format Volume…"
+msgstr "Formatta volume…"
+
+msgid "Formatting"
+msgstr "Formattazione"
+
+#, c-format
+msgid "Formatting as %s needs the %s program, which is not installed."
+msgstr "Per formattare in %s serve il programma %s, che non è installato."
+
+msgid "Free Space"
+msgstr "Spazio libero"
+
+#, c-format
+msgid "Free space after: %s"
+msgstr "Spazio libero dopo: %s"
+
+msgid "GPT (modern computers, disks over 2 TB)"
+msgstr "GPT (computer moderni, dischi oltre 2 TB)"
+
+msgid "GPT Protective"
+msgstr "Protettiva GPT"
+
+msgid "GUID Partition Table (GPT)"
+msgstr "Tabella GUID (GPT)"
+
+msgid "Hard Disk"
+msgstr "Disco rigido"
+
+msgid "Health"
+msgstr "Salute"
+
+msgid "Health Log"
+msgstr "Registro di salute"
+
+msgid "Health data not available"
+msgstr "Dati di salute non disponibili"
+
+msgid "Healthy"
+msgstr "In salute"
+
+msgid "Healthy, with bad sectors"
+msgstr "In salute, con settori danneggiati"
+
+msgid "Hide from Firmware"
+msgstr "Nascondi al firmware"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "ISO 9660"
+msgstr "ISO 9660"
+
+msgid "If you lose the passphrase, the data cannot be recovered."
+msgstr "Se perdi la frase segreta, i dati non si possono recuperare."
+
+msgid "Image File"
+msgstr "File immagine"
+
+#, c-format
+msgid "Image size: %s"
+msgstr "Dimensione dell'immagine: %s"
+
+msgid "In use"
+msgstr "In uso"
+
+msgid "LUKS Encryption"
+msgstr "Cifratura LUKS"
+
+#, c-format
+msgid "LUKS Encryption (version %s)"
+msgstr "Cifratura LUKS (versione %s)"
+
+msgid "LVM Physical Volume"
+msgstr "Volume fisico LVM"
+
+msgid "Large files and servers, for Linux systems"
+msgstr "File grandi e server, per sistemi Linux"
+
+msgid "Last Read"
+msgstr "Ultima lettura"
+
+msgid "Last test did not complete"
+msgstr "Ultimo test non completato"
+
+msgid "Last test failed"
+msgstr "Ultimo test non superato"
+
+msgid "Last test failed (damage)"
+msgstr "Ultimo test non superato (danni)"
+
+msgid "Last test failed (electrical)"
+msgstr "Ultimo test non superato (elettrico)"
+
+msgid "Last test failed (read)"
+msgstr "Ultimo test non superato (lettura)"
+
+msgid "Last test failed (servo)"
+msgstr "Ultimo test non superato (servo)"
+
+msgid "Last test passed"
+msgstr "Ultimo test superato"
+
+msgid "Last test was interrupted"
+msgstr "Ultimo test interrotto"
+
+msgid "Last test was stopped"
+msgstr "Ultimo test fermato"
+
+msgid "Leave the space empty"
+msgstr "Lascia vuoto lo spazio"
+
+msgid "Legacy BIOS Bootable"
+msgstr "Avviabile da BIOS tradizionale"
+
+msgid "Life Remaining"
+msgstr "Vita residua"
+
+msgid "Life Used"
+msgstr "Vita consumata"
+
+msgid "Likely to fail soon"
+msgstr "Probabile guasto a breve"
+
+msgid "Linux"
+msgstr "Linux"
+
+msgid "Linux (Ext4)"
+msgstr "Linux (Ext4)"
+
+msgid "Linux Extended"
+msgstr "Estesa Linux"
+
+msgid "Linux Extended Boot"
+msgstr "Avvio esteso Linux"
+
+msgid "Linux Filesystem"
+msgstr "File system Linux"
+
+msgid "Linux Home"
+msgstr "Home Linux"
+
+msgid "Linux LUKS"
+msgstr "LUKS Linux"
+
+msgid "Linux LVM"
+msgstr "LVM Linux"
+
+msgid "Linux RAID"
+msgstr "RAID Linux"
+
+msgid "Linux Root (x86-64)"
+msgstr "Radice Linux (x86-64)"
+
+msgid "Linux Swap"
+msgstr "Swap Linux"
+
+msgid "Load Cycles"
+msgstr "Cicli di carico"
+
+msgid "Loading Drives"
+msgstr "Caricamento dei dischi"
+
+msgid "Lock"
+msgstr "Blocca"
+
+msgid "Locked"
+msgstr "Bloccato"
+
+msgid "Locking"
+msgstr "Blocco"
+
+msgid "MBR (older computers and devices)"
+msgstr "MBR (computer e dispositivi più vecchi)"
+
+msgid "Makes you the owner of every file on this volume."
+msgstr "Ti rende proprietario di ogni file di questo volume."
+
+msgid "Master Boot Record (MBR)"
+msgstr "Master Boot Record (MBR)"
+
+#, c-format
+msgid "Measures how fast %s reads data and how quickly it finds it. Nothing is written to the drive."
+msgstr "Misura quanto velocemente %s legge i dati e in quanto tempo li trova. Sul disco non viene scritto nulla."
+
+msgid "Measuring access time"
+msgstr "Misura del tempo di accesso"
+
+msgid "Measuring read rate"
+msgstr "Misura della velocità di lettura"
+
+msgid "Media Errors"
+msgstr "Errori del supporto"
+
+msgid "Microsoft Reserved"
+msgstr "Riservata Microsoft"
+
+msgid "Model"
+msgstr "Modello"
+
+msgid "Modifying Partition"
+msgstr "Modifica della partizione"
+
+msgid "Monitoring"
+msgstr "Monitoraggio"
+
+msgid "Monitoring is turned off"
+msgstr "Il monitoraggio è disattivato"
+
+msgid "Monitoring off"
+msgstr "Monitoraggio disattivato"
+
+msgid "More Actions"
+msgstr "Altre azioni"
+
+msgid "Mount"
+msgstr "Monta"
+
+msgid "Mount Options"
+msgstr "Opzioni di montaggio"
+
+msgid "Mount Options…"
+msgstr "Opzioni di montaggio…"
+
+msgid "Mount Point"
+msgstr "Punto di montaggio"
+
+msgid "Mount at Startup"
+msgstr "Monta all'avvio"
+
+msgid "Mounted At"
+msgstr "Montato in"
+
+msgid "Mounting"
+msgstr "Montaggio"
+
+msgid "N/A"
+msgstr "N/D"
+
+msgid "NTFS"
+msgstr "NTFS"
+
+msgid "NTFS / exFAT"
+msgstr "NTFS / exFAT"
+
+msgid "NVMe Drive"
+msgstr "Disco NVMe"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Never"
+msgstr "Mai"
+
+msgid "Never run"
+msgstr "Mai eseguito"
+
+msgid "New Passphrase"
+msgstr "Nuova frase segreta"
+
+#, c-format
+msgid "New Size (up to %s)"
+msgstr "Nuova dimensione (fino a %s)"
+
+msgid "No Filesystem"
+msgstr "Nessun file system"
+
+msgid "No Partitioning (Empty)"
+msgstr "Nessuna partizione (vuoto)"
+
+msgid "No Problems Found"
+msgstr "Nessun problema trovato"
+
+msgid "No critical warnings reported by the controller."
+msgstr "Il controller non segnala avvisi critici."
+
+msgid "No drives."
+msgstr "Nessun disco."
+
+msgid "No file chosen"
+msgstr "Nessun file scelto"
+
+msgid "None"
+msgstr "Nessuno"
+
+msgid "Normalized"
+msgstr "Normalizzato"
+
+msgid "Not authorized, or no password entered."
+msgstr "Non autorizzato, o password non inserita."
+
+msgid "Not in use"
+msgstr "Non in uso"
+
+msgid "Not mounted"
+msgstr "Non montato"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Only the partition is resized."
+msgstr "Viene ridimensionata solo la partizione."
+
+msgid "Open"
+msgstr "Apri"
+
+msgid "Open an ISO or IMG file as a drive"
+msgstr "Apri un file ISO o IMG come disco"
+
+msgid "Opening the drive"
+msgstr "Apertura del disco"
+
+msgid "Optical Drive"
+msgstr "Unità ottica"
+
+msgid "Options"
+msgstr "Opzioni"
+
+msgid "Partition Kind"
+msgstr "Genere di partizione"
+
+msgid "Partition Name"
+msgstr "Nome della partizione"
+
+msgid "Partition Name (optional)"
+msgstr "Nome della partizione (facoltativo)"
+
+msgid "Partition Type"
+msgstr "Tipo di partizione"
+
+msgid "Partitioning"
+msgstr "Partizionamento"
+
+msgid "Passphrase"
+msgstr "Frase segreta"
+
+msgid "Pending Sectors"
+msgstr "Settori in attesa"
+
+msgid "Power Cycles"
+msgstr "Cicli di accensione"
+
+msgid "Power-On Hours"
+msgstr "Ore di accensione"
+
+msgid "Powered On"
+msgstr "Tempo di accensione"
+
+msgid "Preparing"
+msgstr "Preparazione"
+
+msgid "Primary"
+msgstr "Primaria"
+
+msgid "Problem reported"
+msgstr "Problema segnalato"
+
+msgid "Problems Found"
+msgstr "Problemi trovati"
+
+msgid "Protected by a passphrase, for Linux systems"
+msgstr "Protetto da una frase segreta, per sistemi Linux"
+
+msgid "Quit"
+msgstr "Esci"
+
+msgid "RAID Member"
+msgstr "Membro RAID"
+
+msgid "Read Error Rate"
+msgstr "Errori di lettura"
+
+msgid "Read Health Data Again"
+msgstr "Rileggi i dati di salute"
+
+msgid "Read Rate Across the Drive"
+msgstr "Velocità di lettura lungo il disco"
+
+msgid "Read-Only"
+msgstr "Sola lettura"
+
+#, c-format
+msgid "Reading failed: %s"
+msgstr "Lettura non riuscita: %s"
+
+msgid "Reading health data"
+msgstr "Lettura dei dati di salute"
+
+msgid "Reallocated Sectors"
+msgstr "Settori riallocati"
+
+msgid "Reallocation Events"
+msgstr "Riallocazioni"
+
+msgid "Removable Drive"
+msgstr "Unità rimovibile"
+
+msgid "Rename"
+msgstr "Rinomina"
+
+msgid "Rename Filesystem"
+msgstr "Rinomina file system"
+
+msgid "Rename…"
+msgstr "Rinomina…"
+
+msgid "Repair"
+msgstr "Ripara"
+
+msgid "Repair Filesystem"
+msgstr "Ripara file system"
+
+msgid "Repair Filesystem?"
+msgstr "Riparare il file system?"
+
+msgid "Repair Filesystem…"
+msgstr "Ripara file system…"
+
+msgid "Repair Incomplete"
+msgstr "Riparazione incompleta"
+
+msgid "Repairing Filesystem"
+msgstr "Riparazione del file system"
+
+msgid "Repairing fixes errors but can lose damaged files. Make a backup first if the data is important."
+msgstr "La riparazione corregge gli errori ma può perdere i file danneggiati. Se i dati sono importanti, fai prima un backup."
+
+msgid "Resize"
+msgstr "Ridimensiona"
+
+msgid "Resize…"
+msgstr "Ridimensiona…"
+
+msgid "Resizing"
+msgstr "Ridimensionamento"
+
+#, c-format
+msgid "Resizing %s needs the %s program."
+msgstr "Per ridimensionare %s serve il programma %s."
+
+msgid "Restore"
+msgstr "Ripristina"
+
+msgid "Restore Disk Image"
+msgstr "Ripristina immagine del disco"
+
+msgid "Restore Disk Image…"
+msgstr "Ripristina immagine del disco…"
+
+msgid "Restore Image to Volume"
+msgstr "Ripristina immagine nel volume"
+
+msgid "Restore Image to Volume…"
+msgstr "Ripristina immagine nel volume…"
+
+msgid "Restoring"
+msgstr "Ripristino in corso"
+
+msgid "Rotation"
+msgstr "Rotazione"
+
+msgid "Run Self-Test"
+msgstr "Esegui autotest"
+
+msgid "Running"
+msgstr "In corso"
+
+msgid "Running Self-Test"
+msgstr "Autotest in corso"
+
+msgid "Safely Remove"
+msgstr "Rimuovi in sicurezza"
+
+msgid "Sample Size"
+msgstr "Dimensione del campione"
+
+msgid "Save"
+msgstr "Salva"
+
+msgid "Save Disk Image"
+msgstr "Salva immagine del disco"
+
+#, c-format
+msgid "Save an exact copy of %s (%s) to a file."
+msgstr "Salva in un file una copia esatta di %s (%s)."
+
+msgid "Seek Error Rate"
+msgstr "Errori di posizionamento"
+
+#, c-format
+msgid "Self-Test: %s"
+msgstr "Autotest: %s"
+
+msgid "Serial Number"
+msgstr "Numero di serie"
+
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgid "Settings are applied now and every time the drive is connected."
+msgstr "Le impostazioni si applicano ora e ogni volta che il disco viene collegato."
+
+msgid "Short Test (a few minutes)"
+msgstr "Test breve (pochi minuti)"
+
+msgid "Shrinking requires free space inside the filesystem. Back up first."
+msgstr "Per ridurre serve spazio libero nel file system. Fai prima un backup."
+
+msgid "Signs of wear"
+msgstr "Segni di usura"
+
+msgid "Size"
+msgstr "Dimensione"
+
+#, c-format
+msgid "Size (up to %s)"
+msgstr "Dimensione (fino a %s)"
+
+msgid "Slowest"
+msgstr "Minima"
+
+msgid "Snapshots and checksums, for Linux systems"
+msgstr "Istantanee e checksum, per sistemi Linux"
+
+msgid "Solid-State Drive"
+msgstr "Disco a stato solido"
+
+msgid "Some errors could not be fixed."
+msgstr "Alcuni errori non si sono potuti correggere."
+
+msgid "Space"
+msgstr "Spazio"
+
+msgid "Spare Threshold"
+msgstr "Soglia della riserva"
+
+msgid "Spin Down When Idle"
+msgstr "Ferma il disco quando è inattivo"
+
+msgid "Spin Retry Count"
+msgstr "Tentativi di avvio"
+
+msgid "Spin-Up Time"
+msgstr "Tempo di avvio"
+
+msgid "Standby Now"
+msgstr "Metti in standby"
+
+msgid "Start"
+msgstr "Avvia"
+
+msgid "Start/Stop Count"
+msgstr "Avvii e arresti"
+
+msgid "State"
+msgstr "Stato"
+
+msgid "Stays attached until detached or restart."
+msgstr "Resta collegata finché non la scolleghi o riavvii."
+
+msgid "Stop"
+msgstr "Ferma"
+
+msgid "Stop Test"
+msgstr "Ferma test"
+
+msgid "Stop Using Swap"
+msgstr "Smetti di usare come swap"
+
+msgid "Stopped"
+msgstr "Fermata"
+
+msgid "Stopped. The destination is partly written and may not work."
+msgstr "Interrotto. La destinazione è scritta in parte e potrebbe non funzionare."
+
+msgid "Stopped. The partial image was removed."
+msgstr "Interrotto. L'immagine parziale è stata rimossa."
+
+msgid "Stored in /etc/fstab. \"nofail\" keeps the computer starting when the disk is missing."
+msgstr "Salvato in /etc/fstab. Con \"nofail\" il computer parte anche se il disco manca."
+
+msgid "Swap"
+msgstr "Swap"
+
+msgid "System Partition"
+msgstr "Partizione di sistema"
+
+msgid "Take Ownership"
+msgstr "Diventa proprietario"
+
+msgid "Take Ownership?"
+msgstr "Diventare proprietario?"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "The Operation Failed"
+msgstr "L'operazione non è riuscita"
+
+#, c-format
+msgid "The disk service could not be reached: %s"
+msgstr "Impossibile raggiungere il servizio dei dischi: %s"
+
+msgid "The drive is healthy"
+msgstr "Il disco è in salute"
+
+msgid "The drive is healthy, with bad sectors"
+msgstr "Il disco è in salute, con settori danneggiati"
+
+msgid "The drive is likely to fail soon"
+msgstr "Il disco probabilmente si guasterà presto"
+
+msgid "The drive reports a problem"
+msgstr "Il disco segnala un problema"
+
+msgid "The drive shows signs of wear"
+msgstr "Il disco mostra segni di usura"
+
+msgid "The filesystem has errors. Use Repair Filesystem to fix them."
+msgstr "Il file system contiene errori. Usa Ripara file system per correggerli."
+
+msgid "The filesystem is in good shape."
+msgstr "Il file system è in buono stato."
+
+msgid "The filesystem was repaired."
+msgstr "Il file system è stato riparato."
+
+#, c-format
+msgid "The image is larger than the destination (%s)."
+msgstr "L'immagine è più grande della destinazione (%s)."
+
+msgid "The image was restored."
+msgstr "L'immagine è stata ripristinata."
+
+msgid "The image was saved."
+msgstr "L'immagine è stata salvata."
+
+msgid "The mount point must be an absolute path."
+msgstr "Il punto di montaggio deve essere un percorso assoluto."
+
+msgid "The new passphrases do not match."
+msgstr "Le nuove frasi segrete non coincidono."
+
+msgid "The operation was cancelled."
+msgstr "L'operazione è stata annullata."
+
+msgid "The passphrase is not correct."
+msgstr "La frase segreta non è corretta."
+
+msgid "The passphrases do not match."
+msgstr "Le frasi segrete non coincidono."
+
+msgid "This drive does not support self-monitoring."
+msgstr "Questo disco non supporta l'automonitoraggio."
+
+msgid "This drive does not support these settings."
+msgstr "Questo disco non supporta queste impostazioni."
+
+msgid "This filesystem cannot be made larger."
+msgstr "Questo file system non si può ingrandire."
+
+msgid "This filesystem cannot be made smaller."
+msgstr "Questo file system non si può ridurre."
+
+msgid "This takes a moment."
+msgstr "Serve qualche istante."
+
+msgid "Threshold"
+msgstr "Soglia"
+
+msgid "Throughput Performance"
+msgstr "Prestazioni complessive"
+
+msgid "Time Above Critical Temperature"
+msgstr "Tempo oltre la temperatura critica"
+
+msgid "Time Above Warning Temperature"
+msgstr "Tempo oltre la temperatura di avviso"
+
+msgid "Toggle Sidebar"
+msgstr "Mostra o nascondi la barra laterale"
+
+msgid "Total Read"
+msgstr "Totale letto"
+
+msgid "Total Written"
+msgstr "Totale scritto"
+
+msgid "Turn on monitoring to read the health of this drive."
+msgstr "Attiva il monitoraggio per leggere la salute di questo disco."
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "UUID"
+msgstr "UUID"
+
+msgid "Unallocated Space"
+msgstr "Spazio non allocato"
+
+msgid "Uncorrectable Sectors"
+msgstr "Settori non correggibili"
+
+msgid "Unknown"
+msgstr "Sconosciuto"
+
+msgid "Unlock"
+msgstr "Sblocca"
+
+msgid "Unlock Volume"
+msgstr "Sblocca volume"
+
+msgid "Unlocked"
+msgstr "Sbloccato"
+
+msgid "Unlocking"
+msgstr "Sblocco"
+
+msgid "Unlock…"
+msgstr "Sblocca…"
+
+msgid "Unmount"
+msgstr "Smonta"
+
+#, c-format
+msgid "Unmount %s to resize it."
+msgstr "Smonta %s per ridimensionarlo."
+
+msgid "Unmount or lock the volume before deleting it"
+msgstr "Smonta o blocca il volume prima di eliminarlo"
+
+msgid "Unmount to shrink. Mounted volumes can only grow."
+msgstr "Smonta per ridurre. I volumi montati possono solo crescere."
+
+msgid "Unmounting"
+msgstr "Smontaggio"
+
+msgid "Unsafe Shutdowns"
+msgstr "Spegnimenti non sicuri"
+
+msgid "Use as Swap"
+msgstr "Usa come swap"
+
+msgid "Value"
+msgstr "Valore"
+
+msgid "View"
+msgstr "Visualizza"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Volume Name"
+msgstr "Nome del volume"
+
+msgid "Volume Name (optional)"
+msgstr "Nome del volume (facoltativo)"
+
+msgid "Volumes"
+msgstr "Volumi"
+
+msgid "Wake Up"
+msgstr "Riattiva"
+
+msgid "Warning Temperature"
+msgstr "Temperatura di avviso"
+
+msgid "Wear Leveling"
+msgstr "Livellamento dell'usura"
+
+msgid "Windows Recovery"
+msgstr "Ripristino di Windows"
+
+msgid "Works almost everywhere, files up to 4 GB"
+msgstr "Funziona quasi ovunque, file fino a 4 GB"
+
+msgid "Works on Linux, Windows and macOS, large files"
+msgstr "Funziona su Linux, Windows e macOS, file grandi"
+
+msgid "Worn Out"
+msgstr "Usurato"
+
+msgid "Worst"
+msgstr "Peggiore"
+
+msgid "Write Cache"
+msgstr "Cache di scrittura"
+
+#, c-format
+msgid "Writes an image file to %s (%s), replacing its contents."
+msgstr "Scrive un file immagine su %s (%s), sostituendone il contenuto."
+
+#, c-format
+msgid "Writing failed: %s"
+msgstr "Scrittura non riuscita: %s"
+
+msgid "XFS"
+msgstr "XFS"
+
+msgid "ZFS Member"
+msgstr "Membro ZFS"
+
+msgid "exFAT"
+msgstr "exFAT"
+
+msgid "mounted"
+msgstr "montato"
+
+#, c-format
+msgid "partition %u"
+msgstr "partizione %u"
+
+msgid "persistent memory is read-only"
+msgstr "la memoria persistente è di sola lettura"
+
+msgid "reliability is degraded"
+msgstr "l'affidabilità è ridotta"
+
+msgid "spare capacity is low"
+msgstr "la capacità di riserva è bassa"
+
+msgid "temperature is out of range"
+msgstr "la temperatura è fuori dai limiti"
+
+msgid "the backup memory failed"
+msgstr "la memoria di riserva è guasta"
+
+msgid "the drive became read-only"
+msgstr "il disco è diventato di sola lettura"
