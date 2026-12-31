@@ -1347,3 +1347,28 @@ msgstr "falló la memoria de respaldo"
 
 msgid "the drive became read-only"
 msgstr "el disco pasó a solo lectura"
+
+msgid "No removable media"
+msgstr "Ningún medio extraíble"
+
+msgid "Open Disks"
+msgstr "Abrir Discos"
+
+msgid "Removable Media"
+msgstr "Medios extraíbles"
+
+msgid "In use, close the files on it first"
+msgstr "En uso, cierra antes sus archivos"
+
+msgid "Ejecting…"
+msgstr "Expulsando…"
+
+#, c-format
+msgid "%s free of %s"
+msgstr "%s libres de %s"
+
+msgid "Not allowed"
+msgstr "No permitido"
+
+msgid "Could not eject"
+msgstr "No se pudo expulsar"

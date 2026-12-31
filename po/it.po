@@ -1347,3 +1347,28 @@ msgstr "la memoria di riserva è guasta"
 
 msgid "the drive became read-only"
 msgstr "il disco è diventato di sola lettura"
+
+msgid "No removable media"
+msgstr "Nessun supporto rimovibile"
+
+msgid "Open Disks"
+msgstr "Apri Dischi"
+
+msgid "Removable Media"
+msgstr "Supporti rimovibili"
+
+msgid "In use, close the files on it first"
+msgstr "In uso, prima chiudi i suoi file"
+
+msgid "Ejecting…"
+msgstr "Espulsione…"
+
+#, c-format
+msgid "%s free of %s"
+msgstr "%s liberi su %s"
+
+msgid "Not allowed"
+msgstr "Non consentito"
+
+msgid "Could not eject"
+msgstr "Impossibile espellere"
